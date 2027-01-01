@@ -567,6 +567,21 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
  #help{width:32px}
  .ferry #trail,.ferry #msg{font-size:12px}
 }
+/* Local progress belongs to both journey menus. */
+#progressPanel{padding:11px 0;margin:12px 0;border-block:1px solid var(--rule);display:flex;align-items:center;gap:12px}
+#progressPanel #saveStatus{margin:0;font-size:13px;line-height:1.38;color:var(--muted);flex:1}
+#progressPanel #saveStatus[data-state=on]{color:var(--mint)}
+#progressPanel #saveStatus[data-state=warn]{color:#ffceab}
+#progressPanel button,#saveWarning{min-height:42px;font-size:13px;line-height:1.22;padding:8px 12px;color:var(--gold);border:1px solid var(--rule);background:#ceac6812;border-radius:8px}
+#saveActions{display:grid;gap:6px}
+#progressPanel #remember{max-width:116px}
+#progressPanel #forget{color:var(--ivory);max-width:108px;background:none}
+#progressPanel:has(#eraseActions:not([hidden])){display:grid;gap:10px}
+#eraseActions{display:flex;gap:8px}
+#eraseActions button{flex:1}
+#progressPanel #confirmForget,#saveWarning{color:#ffb998;border-color:#bd785580;background:#9f4c2517}
+#saveWarning{display:flex;margin:9px auto 0}
+@media(max-width:360px){#progressPanel{gap:7px}#progressPanel button{padding-inline:8px}}
 </style>
 <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
@@ -641,12 +656,23 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
  <button id="endMenu" title="Chambers" aria-label="Chambers"><svg viewBox="0 0 24 24"><path d="M3 6h2m4 0h12M3 12h2m4 0h12M3 18h2m4 0h12"/></svg></button>
 </section>
 
+<button id="saveWarning" aria-haspopup="dialog" hidden></button>
 </div></main>
 <dialog id="chooser" aria-labelledby="chooserName"><div class="head"><h2 id="chooserName">Chambers</h2><button class="close" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
 <p id="totals"></p>
 <p class="descentOnly">Start anywhere. Reopen a solved chamber to see your route or play again. For endless crossings with Charon, choose <b>The Ferry</b>.</p>
 <p class="riverOnly">Return to any of the last twelve crossings. Choose <b>The Descent</b> to resume Echidna’s journey.</p>
-<p>Closing or reloading this page clears your progress in both modes.</p>
+<section id="progressPanel" aria-label="Save progress">
+ <p id="saveStatus" role="status"></p>
+ <div id="saveActions">
+  <button id="remember" aria-describedby="saveStatus">Remember progress</button>
+  <button id="forget" aria-describedby="saveStatus" hidden>Erase save</button>
+ </div>
+ <div id="eraseActions" hidden>
+  <button id="cancelForget">Cancel</button>
+  <button id="confirmForget" aria-describedby="saveStatus">Erase save</button>
+ </div>
+</section>
 <button class="primary" id="more" hidden disabled>Charting a crossing…</button>
 <div id="list"></div>
 </dialog>
@@ -680,6 +706,7 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
 <p><b>Compare tilt</b> replays your crossing. In <b>Fixed tilt</b> the ring follows the same path while the river keeps its starting slope. The replay stops at the first collision. Choose <b>As played</b> to see the whole route.</p>
 </div>
 <p>Tap the mural to enlarge it or copy the Latin.</p>
+<p>Progress lasts until you close or reload the page. To keep both journeys, open <b class="descentOnly">Chambers</b><b class="riverOnly">Crossings</b> and choose <b>Remember progress</b>. This browser saves your moves and best scores on this device. You can erase the save from the same menu.</p>
 <p id="keys">Arrows or WASD to move. Q and E to turn. F to pair. Z to undo. Space for Sight. H for a hint.</p>
 <button class="primary close-ok">Back to the chamber</button>
 </dialog>
