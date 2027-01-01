@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121b1e">
+<title>Nil Obstat · The Descent</title>
+<style>
+:root{color-scheme:dark;--gold:#efca87;--ivory:#fcf1d7;--muted:#a8c0b7;--mint:#96ead0;--rule:#80694580;--panel:#142428;--pad:clamp(45px,7.15svh,63px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;min-height:100svh;margin:0;background:radial-gradient(ellipse at 50% 20%,#213332 0%,#111e21 55%,#0d171a 100%);color:var(--ivory);font:15px/1.45 system-ui,sans-serif;overscroll-behavior-y:none}
+body,button{font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}
+button{color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:600 14px/1.2 system-ui,sans-serif;min-height:44px;cursor:pointer;background:none;border:1px solid transparent;border-radius:9px;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:6px 9px}
+button:disabled{opacity:.44;cursor:default}
+button svg{pointer-events:none;width:20px;height:20px;flex-shrink:0;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+button:not(:disabled):active{transform:translateY(2px)}
+button:not(:disabled):hover{background-color:#6f92821a}
+[hidden]{display:none!important}
+#icons{position:absolute;width:0;height:0}
+main{width:min(100%,550px);margin:auto;padding:calc(6px + env(safe-area-inset-top)) clamp(10px,3.5vw,21px) max(12px,env(safe-area-inset-bottom))}
+header,.info,.row,.tools,.head,.switch{display:flex;justify-content:space-between;align-items:center}
+header{height:clamp(48px,7.5svh,70px);border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:8px}
+.brand>svg{height:35px;width:31px}
+h1{font:normal clamp(25px,6.6vw,33px)/1.1 Georgia,serif;letter-spacing:-.028em}
+nav{display:flex;align-items:center;gap:3px;color:var(--gold)}
+#levels{font:500 14px/1 system-ui,sans-serif}
+#levels svg{width:16px}
+#help,.close{width:42px;padding:7px 4px}
+#help svg,.close svg{height:24px;width:24px}
+.info{min-height:49px;gap:8px;padding:6px 0}
+h2{font:normal 23px/1.18 Georgia,serif;display:flex;align-items:center;gap:10px}
+#number{color:var(--gold);font-size:18px;padding-right:10px;border-right:1px solid var(--rule)}
+#counter{color:var(--muted);font-size:13px}
+.board{position:relative;border-radius:9px;background-color:#0f2224;box-shadow:0 12px 26px #0003,0 0 0 1px #8e784c,0 0 0 4px #0b151780;isolation:isolate}
+#stage{display:block;width:100%;height:clamp(228px,min(86vw,calc(71svh - 218px)),447px);border-radius:9px}
+#corners{position:absolute;inset:0;pointer-events:none;border-radius:9px;overflow:hidden}
+#corners svg{position:absolute;width:31px;height:31px}
+#corners svg:nth-child(2){right:0;transform:scaleX(-1)}
+#corners svg:nth-child(3){bottom:0;transform:scaleY(-1)}
+#corners svg:nth-child(4){right:0;bottom:0;transform:scale(-1)}
+#sight{position:absolute;top:9px;right:9px;font-size:12px;min-height:36px;background:#0d1a1de6;color:#f6d594;border-color:#e2ca8144;border-radius:18px;box-shadow:0 1px 8px #0002}
+#sight[aria-pressed=true]{background:var(--gold);color:#172526}
+#sight svg{width:17px}
+#compass{position:absolute;width:61px;left:9px;top:9px;filter:drop-shadow(0 1px 6px #0007)}
+.play{position:relative}
+.msg{min-height:65px;display:flex;align-items:center;justify-content:center;color:#e9e4d0;line-height:1.4;font-size:15px;margin:1px auto;max-width:410px;text-align:center;padding:8px 2px;text-wrap:balance}
+.msg[data-s=warn]{color:#ffae8b}.msg[data-s=hint]{color:var(--gold)}.msg[data-s=good]{color:var(--mint)}
+.controls{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr 1.2fr;grid-template-rows:repeat(3,var(--pad));align-items:center;gap:6px;margin:0 auto;padding:1px 1px 5px;max-width:400px;user-select:none;-webkit-user-select:none}
+.controls button{padding:0;letter-spacing:.01em;position:relative;height:100%;touch-action:none;color:#f7efdc;min-height:0;background:linear-gradient(#314749,#23383b);border:1px solid #566a67;box-shadow:0 3px 0 #081112,inset 0 1px #ffffff15,inset 0 -2px #0e172733;border-radius:12px}
+.controls button span{pointer-events:none}
+.controls button:active,.controls button.held{box-shadow:0 1px 1px #101719;background:linear-gradient(#425c59,#305054);border-color:var(--mint);transform:translateY(2px)}
+.controls button svg{width:29px;height:29px;stroke-width:1.8}
+.controls button.turn{height:calc(var(--pad) * 1.88);grid-row:1/4;flex-direction:column;background:linear-gradient(#244a46,#183736);border-color:#4e8575;color:var(--mint);font:600 13px/1.2 system-ui,sans-serif}
+.controls .turn svg{width:36px;height:36px}
+.turn.held,.turn:active{border-color:#9defcb!important;color:white!important}
+.controls button[data-guide]{border-color:var(--gold);color:#ffe5b3;box-shadow:0 0 0 2px var(--gold),inset 0 0 15px #d490343d}
+#P{grid-column:1}#M{grid-column:5}#N{grid-area:1/3}#E{grid-area:2/4}#S{grid-area:3/3}#W{grid-area:2/2}
+.tools{margin:14px auto 0;gap:4px;max-width:420px;border-top:1px solid var(--rule);padding-top:4px}
+.tools button{color:#dddcc8;font-weight:500;flex:1}
+#hint{color:var(--gold)}
+.tools svg{width:19px}
+#victory{padding:15px 6px 8px;text-align:center}
+.rubric{text-transform:uppercase;letter-spacing:.17em;color:var(--gold);font-size:11px;font-weight:650}
+
+#victory p{color:var(--muted);margin:0 auto 18px;max-width:310px}
+.primary{background:var(--gold);color:#182422;border:0;min-height:48px;padding-inline:18px}
+.primary:not(:disabled):hover{background:#ffe2a9}
+#victory button{width:100%}
+#again{margin-top:4px}
+dialog{width:min(calc(100% - 28px),430px);background:var(--panel);color:var(--ivory);border:1px solid #ad925e99;border-radius:15px;padding:15px 20px 22px;max-height:90svh;box-shadow:0 20px 80px #0007}
+dialog::backdrop{background:#02090bd6}
+dialog h2{font-size:28px}
+.head{margin-bottom:10px}
+dialog p{font-size:15px;line-height:1.52;color:#dbe1d5;margin-bottom:13px}
+dialog b{font-weight:600;color:var(--gold)}
+#list{display:grid;gap:6px}
+#list button{border:1px solid #94a59950;justify-content:space-between;min-height:53px;padding:10px 12px;font:normal 19px Georgia,serif;text-align:left}
+#list button[aria-current=true]{border-color:var(--gold);background:#c2a36017}
+#list b{font-size:15px;display:inline-block;width:37px;font-weight:400}
+#list .check{color:var(--mint);font:600 13px system-ui,sans-serif}
+#list .current{color:var(--gold);font:500 12px system-ui,sans-serif}
+#keys{font-size:13px;color:var(--muted)}
+#instructions .primary{width:100%}
+@media(max-width:370px){.brand{gap:4px}.brand>svg{width:26px}#levels{padding:6px;gap:4px;font-size:13px}#help{width:35px}.controls{gap:4px}.tools button{font-size:13px;padding-inline:5px}h2{font-size:21px}#number{font-size:17px}.controls button.turn{font-size:12px}.msg{font-size:14px;min-height:58px}}
+@media(max-height:770px) and (max-width:780px){.info{min-height:42px}main{padding-top:2px}.msg{font-size:14px;min-height:56px}.tools{margin-top:8px;padding-top:0}#stage{height:clamp(195px,min(83vw,calc(71svh - 187px),calc(100svh - 389px)),344px)}.controls{gap:5px}}
+@media(min-width:781px) and (orientation:landscape), (orientation:landscape) and (min-width:560px) and (max-height:560px){
+ main{width:min(1120px,98vw);display:grid;grid-template-columns:1fr minmax(309px,33%);grid-template-rows:auto auto 1fr;column-gap:34px;padding:clamp(8px,4vh,44px) 18px 15px}
+ header{grid-area:1/1/2/3;margin-bottom:clamp(12px,3vh,32px);padding-bottom:12px}
+ .info{grid-area:2/2;align-items:center}
+ .board{grid-area:2/1/4/2;align-self:start}
+ #stage{height:auto;aspect-ratio:1.18;max-height:calc(100svh - 140px)}
+ .play{grid-area:3/2}
+ .msg{font:normal 18px/1.4 Georgia,serif;text-align:left;justify-content:flex-start;padding-block:15px;margin-bottom:7px;min-height:84px}
+ h2{font-size:28px}
+ .tools{margin-top:20px}
+ .tools button{padding-inline:4px}
+ #victory{margin-top:12%}
+ header h1{font-size:37px}
+ #sight{right:15px;top:15px;min-height:42px;font-size:14px}
+ #compass{width:78px;top:15px;left:15px}
+}
+@media(orientation:landscape) and (min-width:560px) and (max-height:560px){
+ main{padding:4px 10px;column-gap:15px;grid-template-columns:minmax(0,1fr) minmax(275px,40%);max-width:calc(100svh * 2.4)}
+ header{height:40px;margin-bottom:6px;padding-bottom:3px}
+ header h1{font-size:24px}
+ #stage{height:calc(100svh - 58px);aspect-ratio:auto;max-height:none}
+ .info{min-height:32px;padding:1px}
+ h2{font-size:19px}
+ .msg{font:normal 13px/1.3 system-ui,sans-serif;padding:5px 0;min-height:52px;margin:0}
+ .controls{gap:4px;grid-template-rows:repeat(3,min(12.7svh,55px))}
+ .controls button.turn{height:min(22svh,90px)}
+ .tools{margin-top:4px;padding-top:0}
+ .tools button{font-size:13px;min-height:34px}
+ #victory{margin:0}
+}
+.controls #pair{grid-area:2/3;background:#142629;border:1px solid #86764f;color:var(--gold);box-shadow:0 2px #091517;flex-direction:column;font-size:12px;gap:0;line-height:1.12}
+.controls #pair svg{width:23px;height:23px}
+#pair[aria-pressed=true],.controls button.held,.controls .turn.selected,.controls button.selected{background:#f5cf8b!important;color:#142629!important;border-color:#e5b150!important}
+.controls #pair[data-guide]{box-shadow:0 0 0 2px var(--gold)}
+#degrees{font-size:13px;color:var(--gold);margin-left:auto;padding-right:10px;border-right:1px solid var(--rule)}
+#list button{padding-block:5px;min-height:45px;font-size:18px}
+#list{gap:5px}#list button b{width:32px}
+#portrait{width:100%;display:block;margin:0 0 12px;border-radius:8px}
+#inscription{letter-spacing:.1em}.msg{font-size:14px}
+#counter{white-space:nowrap}
+.scene{display:flex;text-align:left;gap:15px;align-items:center;margin:4px auto 16px;max-width:360px}
+#victory p{margin:0;line-height:1.38;font-size:14px;color:#d1e2d9;text-wrap:pretty}
+
+#seal{width:clamp(70px,24vw,106px);flex:none;border-radius:50%;filter:drop-shadow(0 3px 6px #081719)}
+@media(min-width:781px){#seal{width:86px}}
+@media(max-height:560px) and (orientation:landscape){
+.info{gap:4px;white-space:nowrap}
+.info h2{font-size:17px;gap:5px}#number{padding-right:5px;font-size:14px}#degrees{padding-right:5px}#counter{font-size:12px}
+#victory{padding:5px 0}.scene{margin-top:0;gap:10px;margin-bottom:10px}
+#seal{width:72px}#victory p{font-size:13px}
+}
+@media(max-width:370px){.scene{gap:11px}#victory p{font-size:13px}#list button{font-size:16px;padding-inline:6px}#list button b{font-size:14px;width:29px}#list .check{font-size:12px}}
+h2{font-size:clamp(19px,5vw,23px)}
+@media(max-width:370px){#degrees{font-size:12px}h2{font-size:18px}.msg{font-size:13px}}
+@media(min-width:781px) and (min-height:561px){.msg{font-size:16px}}
+@media(max-height:560px) and (orientation:landscape){.msg{font-size:13px}}
+:root{--frieze:clamp(54px,min(21.7vw,10.8svh),110px);--band:29px}
+.board{overflow:hidden}
+.field,.mural{position:relative}
+.mural{height:var(--frieze);background:#0c1c1d}
+#mural{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 62%}
+#inscription{display:flex;position:relative;align-items:center;justify-content:center;gap:10px;height:var(--band);border-top:1px solid #91734c;border-bottom:1px solid #745e42;background:linear-gradient(0deg,#222420,#313029 64%,#24251f);color:#f2d397;text-shadow:1px 1px 1px #030807,0 -1px #654e29;font:400 14px/1 Georgia,serif;letter-spacing:.15em;box-shadow:inset 0 0 5px #0b100d}
+#inscription:before,#inscription:after{content:"";height:5px;width:5px;background:#bc9e65;transform:rotate(45deg)}
+#inscription.end{color:#d6ffe9}
+#stage{border-radius:0;height:clamp(170px,min(77vw,calc(71svh - 208px - var(--frieze) - var(--band))),385px)}
+#corners{border-radius:0}
+#sight{right:auto;left:9px}
+#victory{padding:20px 1px 6px;margin:0 auto;max-width:390px}
+#victory .row{margin-top:8px;gap:7px}
+#victory .row button{border-color:#69807170;color:#e1e4d3;margin:0}
+#victory .row button:only-child{border:0}
+#victory .row #again{flex:1}
+#victory .row #replay{flex:1}
+#victory button.primary{font-size:16px}
+#chooser p{margin:0 auto 15px;color:#c2d2c8;font-size:14px}
+#chooser #list button{min-height:52px}
+#instructions h2{font-size:25px}
+#list b{font-size:14px}
+#list button:nth-child(1){margin-bottom:7px}
+@media(max-height:770px) and (max-width:780px){
+ :root{--band:26px}
+ #stage{height:clamp(139px,min(75vw,calc(71svh - 175px - var(--frieze) - var(--band)),calc(100svh - 368px - var(--frieze) - var(--band))),315px)}
+ #sight{min-height:32px;top:6px;left:7px;font-size:11px;padding:3px 8px}
+ #inscription{font-size:13px}
+ .msg{padding:4px 0;line-height:1.3}
+}
+@media(max-height:634px) and (max-width:560px){
+ :root{--pad:42px;--frieze:56px;--band:24px}
+ .info{min-height:35px;padding:4px 0}
+ #stage{height:clamp(136px,calc(100svh - 414px),220px)}
+ .tools{margin-top:4px}.tools button{min-height:39px}
+ .msg{min-height:46px;font-size:13px}
+}
+@media(min-width:781px) and (orientation:landscape), (orientation:landscape) and (min-width:560px) and (max-height:560px){
+ :root{--frieze:min(13.75vw,17svh,159px);--band:34px}
+ #stage{height:auto;aspect-ratio:1.53;max-height:calc(100svh - 152px - var(--frieze) - var(--band))}
+ #inscription{font-size:16px}
+ .info h2{font-size:22px}
+ #sight{left:12px;top:12px}
+ #victory{padding-top:36px}
+}
+@media(orientation:landscape) and (min-width:560px) and (max-height:560px){
+ :root{--frieze:clamp(49px,20svh,94px);--band:24px}
+ #stage{height:calc(100svh - 58px - var(--frieze) - var(--band));max-height:none;aspect-ratio:auto}
+ #inscription{font-size:12px}
+ .info h2{font-size:17px}
+ #sight{min-height:32px;top:6px;left:7px;font-size:11px;padding:3px 8px}
+ #victory{padding-top:22px}
+ #victory button.primary{font-size:14px;padding-inline:6px}
+}
+/* Keep the third head and the shore in frame, even on a wide phone. */
+.mural{background:linear-gradient(90deg,#0d1a1b,#3c3327 16%,#3b362a 84%,#0c1719);display:flex;justify-content:center}
+#mural{width:min(100%,calc(4.47 * var(--frieze)));object-position:50% 50%;box-shadow:0 0 0 1px #97794980,0 0 14px #0009}
+@media(orientation:portrait),(max-width:559px){
+ .msg{min-height:59px}
+ .tools{margin-top:10px}
+}
+@media(orientation:portrait) and (max-height:770px){
+ .msg{min-height:51px}
+ .tools{margin-top:5px}
+}
+@media(orientation:portrait) and (max-height:634px){
+ .msg{min-height:45px}
+ .tools{margin-top:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+}
+#victory .row button{white-space:nowrap}
+@media(max-width:355px),(orientation:landscape) and (max-height:560px){
+ #victory .row button{font-size:13px}
+ #victory .row button svg{width:15px}
+ #victory button.primary{font-size:14px;padding-inline:5px}
+}
+#chooser #list button{min-height:47px;font-size:17px}
+#list button b{width:38px}
+#list button:nth-child(1),#list button:nth-child(5),#list button:nth-child(9){margin-bottom:5px}
+#list button:nth-child(1n+2):nth-child(-n+5) b,.green{color:#9decc4}
+#list button:nth-child(1n+6):nth-child(-n+9) b,.blue{color:#9dd6ff}
+#chooser p{font-size:13px}
+#chooser,#instructions{overscroll-behavior:contain}
+#instructions details{margin:10px 0 16px;padding:0 12px;border:1px solid #89754d9e;border-radius:9px;background:#0f1d21}
+#instructions summary{padding:10px 0;cursor:pointer;font-weight:600;font-size:14px;color:var(--gold)}
+#instructions details p{font-size:14px;color:#eee4ca}
+#msg{font-size:14px;padding:5px 2px;line-height:1.35;text-wrap:balance}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:400px;column-gap:3px}
+.tools button,.tools #sight{padding:4px 0;gap:5px;font-size:14px;white-space:nowrap;min-height:44px;position:static;box-shadow:none}
+.tools #sight{border:1px solid transparent;color:#dddcc8;background:none;border-radius:9px}
+.tools #sight[aria-pressed=true]{color:#f7d491;background:#463b2a;border-color:#917548}
+.tools #sight svg{width:19px}
+@media(max-width:379px),(orientation:landscape) and (max-height:560px){
+ .tools button,.tools #sight{font-size:12px;gap:3px}.tools svg,.tools #sight svg{width:15px}
+ #msg{font-size:13px;padding:3px 0}
+ #chooser{padding-inline:12px}
+ #chooser #list button{font-size:16px}
+ #list button b{width:30px}
+}
+@media(max-width:340px){#inscription,#inscription.crossing{font-size:12px;letter-spacing:.11em}#chooser #list button{font-size:15px}}
+@media(max-height:634px){.tools button,.tools #sight{min-height:37px}}
+@media(min-width:781px) and (min-height:561px){#msg{font:normal 18px/1.4 Georgia,serif}}
+@media(orientation:landscape) and (max-height:560px){.tools button,.tools #sight{min-height:32px}.tools{margin-top:3px}#msg{font-size:13px}}
+@media(min-width:781px) and (orientation:landscape) and (max-width:1020px){
+  .info h2{font-size:18px;gap:6px}.info{gap:4px}#degrees,#number{padding-right:6px}
+  .tools button,.tools #sight{font-size:13px;gap:3px}
+}
+.info{min-height:48px;gap:5px;padding:3px 0 5px}
+.info h2{gap:8px;white-space:nowrap}
+
+#counter,#degrees{grid-row:1;justify-self:center;font:500 12px/1.18 system-ui;color:var(--muted);margin:0;text-align:center;padding:0;border:none}
+#degrees{grid-column:2;color:var(--gold)}
+#counter{grid-column:4;white-space:normal}
+#chooser{padding:12px 15px 16px}
+#chooser #list{display:grid;grid-template-columns:minmax(103px,1fr) repeat(3,19%);align-items:center;gap:6px 4px;text-align:center}
+#list .str{font:600 14px system-ui;color:var(--gold)}
+#list .str:first-child{color:var(--muted);text-align:left;font-size:13px}
+#list h3{font:normal clamp(16px,4.25vw,19px) Georgia,serif;display:flex;text-align:left;align-items:center;gap:6px}
+#list h3 span{color:var(--gold);font-size:14px;min-width:26px}
+#chooser #list button{margin:0;min-height:47px;flex-direction:column;align-self:stretch;justify-content:center;padding:3px 1px;text-align:center;gap:2px;font:500 13px/1.1 system-ui;background-color:#0e1e22}
+#chooser #list button[aria-current=true]{background:#4a3d29}
+#chooser #list button[disabled]{border-color:transparent;background:transparent;opacity:.58}
+#list .check{font-weight:600;color:var(--mint)}
+#chooser .note{margin:14px 0 4px;font-size:13px;color:var(--muted)}
+#chooser p{margin-bottom:10px}
+#chooser details{margin-top:13px;border-top:1px solid var(--rule);padding-top:9px}
+#chooser summary{cursor:pointer;color:#f2cf92;font-weight:600;font-size:14px}
+#chooser details p{margin:8px 0 0;color:#d8e0d6}
+#victory{padding:13px 0 3px}
+
+#victory p{margin:6px auto 14px;font-size:14px;text-align:center;max-width:380px;line-height:1.35}
+#victory .row button{flex:1;min-height:45px}
+#review{padding:11px 0 0;text-align:center;max-width:396px;margin:auto}
+#review p{color:#f4ead5;font:14px/1.35 system-ui;min-height:39px;margin-top:8px;text-wrap:balance}
+#review .row{gap:8px}
+#review .row button{flex:1;border:1px solid var(--rule);background-color:#203336;min-height:44px}
+#review #closeReview{width:100%;color:var(--gold);border:1px solid var(--rule)}
+#scrub{display:flex;gap:6px;align-items:center;justify-content:center;margin:6px auto}
+#scrub button{border:1px solid #94a59950;width:48px;font-size:23px}
+#moveRange{accent-color:var(--mint);width:38%;height:35px}
+#stepReadout{font-size:13px;min-width:58px;color:var(--mint)}
+@media(max-width:355px),(max-width:955px) and (orientation:landscape){
+
+ #chooser{padding-inline:10px}
+ #chooser #list h3{font-size:15px;gap:3px}
+ #chooser #list h3 span{font-size:12px;min-width:19px}
+ #chooser #list button{font-size:12px}
+ #degrees,#counter{font-size:11px}
+}
+@media(max-height:634px) and (max-width:560px){
+ .info{min-height:41px;padding:2px 0 4px}
+
+ #msg{font-size:12px}
+ #victory,#review{padding-top:7px}
+
+ #victory p,#review p{font-size:13px;margin:4px auto 8px;min-height:0}
+ #review .row button,#review #closeReview,#scrub button{min-height:38px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .info{min-height:37px;padding:0}
+
+ #review,#victory{padding-top:7px}
+ #review p,#victory p{min-height:0;font-size:13px;margin:5px 0}
+ #review .row button,#closeReview,#scrub button,#victory .row button,#next{min-height:36px}
+
+ #msg{min-height:46px}
+}
+#review .row button[aria-pressed=true]{color:#172120;background:var(--gold);border-color:#ffdf9f}
+
+#trail{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-right:4px;min-height:25px}
+#trail i{display:block;width:7px;height:7px;border:1px solid #73857e;transform:rotate(45deg);border-radius:1px}
+#trail .break{margin-left:4px}
+#trail .done{background:var(--mint);border-color:#9feac8}
+#trail .here{background:var(--gold);border-color:#ffe1a4;box-shadow:0 0 8px #ffcb6677}
+#trail .here.done{background:var(--mint);box-shadow:0 0 0 2px #152121,0 0 0 3px var(--gold)}
+#chooser #list{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#chooser .head{margin-bottom:6px}
+#chooser p{margin:0 0 9px;font-size:14px}
+#chooser #totals{color:var(--gold);font-weight:600;font-size:14px}
+#chooser #list button{display:grid;grid-template-columns:33px 1fr auto;gap:4px;align-items:center;background:#112023;text-align:left;min-height:48px;font:normal 19px/1.1 Georgia,serif;margin:0;padding:9px 11px;border-radius:8px}
+#chooser #list button[aria-current=true]{border-color:#dabb78;background:#2c3430}
+#list button .roman{color:var(--gold);font-size:15px}
+#list button .choice{font:500 13px system-ui,sans-serif;color:#bed5cc}
+#list button .check{font:600 13px system-ui,sans-serif;color:var(--mint)}
+#list .title small{display:block;color:var(--muted);font:500 12px/1.25 system-ui,sans-serif;margin-top:4px}
+#victory #score{font:600 13px/1.2 system-ui,sans-serif;color:var(--gold);margin-bottom:4px}
+#victory #reflection{min-height:0}
+
+#victory button#next{white-space:normal}
+#review button{touch-action:manipulation}
+#review p{min-height:58px;display:flex;justify-content:center;align-items:center;margin:4px auto;padding:0 3px}
+#scrub{margin:2px auto 7px}
+#stepReadout{font-variant-numeric:tabular-nums}
+#chooser{overscroll-behavior:contain;scroll-padding:14px}
+@media(max-width:375px),(orientation:landscape) and (max-width:940px){
+ #trail{gap:5px}
+ #trail i{width:6px;height:6px}
+ #trail .break{margin-left:2px}
+ #chooser #list button{font-size:17px;grid-template-columns:25px 1fr auto;padding:8px}
+ #list button .check{font-size:12px}
+ #victory #reflection{font-size:13px}
+}
+@media(max-height:685px) and (orientation:portrait),(max-height:420px) and (orientation:landscape){
+ #victory #score{font-size:12px;margin:0 0 2px}
+
+ #victory #reflection{font-size:13px;margin:4px auto 7px}
+ #victory .row{margin-top:6px}
+ #victory .row button,#victory button.primary{min-height:38px}
+ #review #difference{font-size:13px;min-height:48px;margin-bottom:4px}
+}
+@media(min-width:781px) and (min-height:561px) and (orientation:landscape){
+ #trail{gap:5px}
+ #trail i{width:6px;height:6px}
+}
+/* The carving is part of the wall. Reserve its full height before the move. */
+.board{--lh:19px;--axis:15px;--fsize:14px;--band:calc(var(--axis) + var(--lh)*var(--rows,1));--letterspace:.118em}
+#frieze{position:relative;width:100%;border:none;min-height:0;padding:0;border-radius:0;display:flex;touch-action:manipulation;cursor:zoom-in;overflow:hidden}
+#frieze:active{transform:none}
+#frieze:focus-visible{outline-offset:-4px}
+#frieze:disabled{opacity:1;cursor:default}
+#frieze svg{position:absolute;right:4px;top:4px;height:21px;width:21px;padding:4px;background:#07151794;color:#fae4b8;border-radius:50%;opacity:.86}
+#frieze:disabled svg{visibility:hidden}
+#frieze #mural{width:min(100%,calc(4.32 * var(--frieze)));object-fit:fill}
+#inscription,.carving{font:400 var(--fsize)/var(--lh) Georgia,'Times New Roman',serif;color:#f3d99e;letter-spacing:var(--letterspace);text-align:center;user-select:text;-webkit-user-select:text;cursor:text}
+#inscription{padding:0;gap:0;background:linear-gradient(180deg,#151914 0%,#32322b 10%,#292b25 50%,#242722 89%,#131716 100%);isolation:isolate}
+#inscription:before,#inscription:after{position:absolute;top:calc(50% - 2px);left:3.15%;width:5px;height:5px;box-shadow:0 0 0 2px #211c17,0 0 0 3px #97794980}
+#inscription:after{left:auto;right:3.15%}
+#carved{position:relative;display:block;white-space:pre;flex-shrink:0}
+#carved .extra{display:block}
+#carved .gap{height:var(--lh)}
+#carved .last{display:block;margin-top:4px}
+#inscription.done{color:#f6dfae}
+::selection{color:#0b1a19;background:#f5dba7}
+@keyframes broughtToLight{0%{opacity:0}40%{color:#fff8d3;text-shadow:0 0 8px #f8cb84a8}100%{opacity:1}}
+@media(prefers-reduced-motion:no-preference){#inscription.reveal .extra{animation:broughtToLight 1.25s ease-out both}}
+.board[data-scene=bronze] #inscription{color:#ffd596;background:linear-gradient(95deg,#2b1c19,#583526 55%,#2b201b);border-color:#9a663c}
+.board[data-scene=bronze] #inscription::before,.board[data-scene=bronze] #inscription::after{border-radius:50%;background:#f4bd7b}
+.board[data-scene=falls] #inscription{background:linear-gradient(180deg,#35494a,#1e3336 30%,#203637 82%,#132326);color:#d7eed4;border-color:#849787}
+.board[data-scene=falls] #inscription::before,.board[data-scene=falls] #inscription::after{background:#b8d8ce;box-shadow:0 0 0 2px #1a2f32,0 0 0 3px #95c3ba8f}
+.board[data-scene=falls].raised #inscription:before,.board[data-scene=falls].raised #inscription:after{background:#ceffdc;box-shadow:0 0 7px 2px #76efc7}
+.board[data-scene=iron] #inscription{background:linear-gradient(90deg,#231821,#472328,#231821);color:#ffdda3}
+.board[data-room="threshold"] #inscription{--letterspace:.205em;font-weight:600;color:#272221;text-shadow:0 1px 1px #ffeac1;
+ background:repeating-linear-gradient(to bottom,#3d251920 0 1px,transparent 1px 5px),repeating-linear-gradient(93deg,#523b2c29 0 1px,transparent 1px 5px),linear-gradient(90deg,#a98766,#e7d3aa 35%,#e2c9a2 65%,#a98766);
+ box-shadow:inset 0 0 0 3px #221e1a,inset 0 0 0 5px #ddbd8e,inset 0 0 0 6px #4a3224}
+.board[data-room="threshold"] #inscription:before,.board[data-room="threshold"] #inscription:after{box-shadow:none;background:#31271e}
+.board[data-room="watch"]{--axis:19px}
+.board[data-room="watch"] #inscription{background:linear-gradient(90deg,#211917,#392c22 43%,#3c2f25 55%,#211917)}
+#inscription.finale{font-size:calc(var(--fsize)*1.25);letter-spacing:.22em;color:#f3d99e}
+#inscription.silent:before,#inscription.silent:after{opacity:0}
+#detail{width:min(972px,97vw);max-width:97vw;max-height:95svh;padding:12px 12px 16px}
+#detail h2{font-size:22px}
+#detail .head{padding:0 4px;margin:0 0 8px}
+#detail .carving{--lh:1.58;--fsize:clamp(15px,4.25vw,23px);--letterspace:.085em;margin:16px 0;white-space:pre-wrap}
+#detail .carving + .carving{border-top:1px solid var(--rule);padding-top:12px}
+#detail .row{justify-content:center;gap:12px;margin-top:8px}
+#detail .row button,#endTools button{border:1px solid var(--rule)}
+#detail .pan{width:100%;overflow-x:auto;overscroll-behavior:contain;border:1px solid #836947;border-radius:4px}
+#enlarged{width:100%;min-width:600px;display:block;height:auto}
+#zoom[aria-pressed=true]{color:var(--gold);background:#263d3a}
+#detail.fitted #enlarged{min-width:0}
+#endTools{padding-top:26px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px}
+#endTools button{color:#ddc591;background:#0b151834;padding:10px 16px}
+#endTools svg{height:22px;width:22px}
+#endTools button:hover{color:#fff5ce;border-color:#bca162}
+@media(orientation:portrait),(max-width:559px){
+ .board{--frieze:min(21.7vw,11.75svh,110px)}
+ #stage{height:clamp(143px,min(73vw,calc(100svh - var(--reserve,407px) - var(--frieze) - var(--band))),385px)}
+ #msg{min-height:55px;padding:4px 0}
+ .tools{margin-top:6px}
+}
+@media (max-height:770px) and (orientation:portrait), (max-width:559px) and (max-height:770px){
+ .board{--reserve:373px;--lh:17px;--axis:11px;--fsize:13px}
+ .info{min-height:42px}
+ #msg{min-height:50px}
+}
+@media (max-height:690px) and (orientation:portrait), (max-width:559px) and (max-height:690px){
+ :root{--pad:42px}
+ .info{min-height:35px}
+ .board{--reserve:325px;--lh:16px;--axis:10px;--fsize:13px}
+ #msg{min-height:45px;font-size:12px}
+ .tools button,.tools #sight{min-height:38px}.tools{margin-top:3px}
+}
+@media (max-width:360px){.board{--letterspace:.085em}.info h2{font-size:17px;gap:5px}#trail{gap:4px}#trail .break{margin-left:1px}}
+@media(min-width:781px) and (orientation:landscape) and (min-height:561px){
+ .board{--fsize:clamp(14px,1.42vw,17px);--axis:16px;--lh:22px}
+ .info{flex-wrap:wrap}
+ #trail{margin-block:4px}
+}
+@media(orientation:landscape) and (min-width:560px) and (max-height:560px){
+ .board{--frieze:min(20svh,calc(12vw - 3px));--lh:16px;--fsize:13px;--axis:10px;--letterspace:.085em}
+ .board[data-room="watch"]{--axis:13px}
+ #trail{gap:4px}#trail .break{margin-left:1px}
+ .info h2{font-size:17px;gap:5px}
+ #endTools{padding-top:12px}
+}
+@media(orientation:landscape) and (max-width:748px){#trail{gap:3px}#trail i{width:5px;height:5px}#trail .break{margin-left:1px}}
+@media(orientation:landscape) and (min-width:560px) and (max-height:362px){
+ .board{--frieze:53px;--lh:15px;--axis:8px}
+}
+#detail:not(.fitted) #enlarged{width:max(145%,800px)}
+#frieze{background:linear-gradient(90deg,#0c181c,#393328 20%,#393328 80%,#0c181c)}
+#frieze:hover{border:none}
+#endTools button svg,#frieze svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#carved .gap{display:block}
+/* On narrow screens, keep the board and the full pad together. */
+@media (orientation:portrait),(max-width:559px),(max-width:780px) and (min-height:561px){
+ :root{--pad:clamp(42px,6.45svh,59px)}
+ main{padding-top:calc(3px + env(safe-area-inset-top));padding-bottom:max(7px,env(safe-area-inset-bottom))}
+ header{height:50px}
+ .info{min-height:40px}
+ .board{--reserve:calc(231px + 3 * var(--pad) + env(safe-area-inset-top) + max(7px,env(safe-area-inset-bottom)))}
+ #msg{min-height:50px;padding:3px 0;margin:0;font-size:14px}
+ .tools{padding-top:0;margin-top:5px}
+ #stage{height:clamp(142px,min(79vw,calc(100svh - var(--reserve) - var(--frieze) - var(--band))),405px)}
+}
+@media(max-height:770px) and (orientation:portrait),(max-width:559px) and (max-height:770px),(max-width:780px) and (min-height:561px) and (orientation:landscape){
+ header{height:44px}
+ .info{min-height:36px}
+ .board{--reserve:calc(215px + 3 * var(--pad) + env(safe-area-inset-top) + max(7px,env(safe-area-inset-bottom)))}
+ #msg{min-height:45px;font-size:13px}
+ .tools button,.tools #sight{min-height:42px}
+}
+@media(max-height:634px) and (orientation:portrait),(max-height:634px) and (max-width:559px),(min-height:561px) and (max-height:634px) and (max-width:780px){
+ :root{--pad:clamp(37px,6.5svh,41px)}
+ .board{--frieze:min(19.2vw,10.5svh);--reserve:calc(172px + 3 * var(--pad) + env(safe-area-inset-top) + max(5px,env(safe-area-inset-bottom)))}
+ .board[data-room="watch"]{--axis:10px}
+ main{padding-top:env(safe-area-inset-top);padding-bottom:max(5px,env(safe-area-inset-bottom))}
+ header{height:40px}
+ .brand>svg{height:29px}
+ .info{min-height:30px;padding:1px 0 3px}
+ #msg{min-height:38px;font-size:12px;padding:2px 0}
+ .controls{gap:4px}
+ .controls button svg{height:24px}
+ .controls button.turn svg{height:30px}
+ .tools{margin-top:4px}
+ .tools button,.tools #sight{min-height:35px}
+}
+@media(max-height:560px) and (orientation:landscape) and (max-width:605px){
+ #inscription:before,#inscription:after{visibility:hidden}
+}
+/* The epitaph sits above the ox. VII and VIII have a marker on the paving. */
+.board[data-room="sill"]{display:flex;flex-direction:column}
+.board[data-room="sill"] #inscription{order:-1}
+.board[data-room="sill"] .field{min-width:0}
+.board[data-room="sill"] #inscription{background:linear-gradient(108deg,#142226,#393633 67%,#211d1c)}
+.board[data-room="lock"] #carved{color:#abe8ff}
+.board[data-room="lock"].raised #carved{color:#c1ffe9;text-shadow:0 0 8px #55fbbb70}
+.board[data-room="colonnade"] #carved:before,.board[data-room="lock"] #carved:before{content:"";position:absolute;left:50%;top:calc(0px - var(--axis)/2);width:5px;height:5px;transform:translate(-50%,-50%) rotate(45deg);background:currentColor;box-shadow:0 0 0 1px #0e2022}
+.board[data-room="watch"] #carved .last{margin-top:clamp(4px,.66svh,7px)}
+/* Leave quiet space while the picture is in motion. */
+.board[data-room="watch"] #inscription.silent{background:linear-gradient(#0a1416,#0e1919 50%,#0a1416);border-color:#192425;cursor:default}
+#inscription.silent #carved{width:57%;height:1px;background:linear-gradient(90deg,transparent,#937849a8 40%,transparent 49%,transparent 51%,#937849a8 60%,transparent)}
+#inscription.silent #carved:before{content:"";position:absolute;left:50%;width:5px;height:5px;transform:translate(-50%,-50%) rotate(45deg);border:1px solid #937849a8}
+
+.board[data-room=bolt] #inscription{background:linear-gradient(90deg,#162a2c,#393132 65%,#562f21);color:#ffdeaa}
+.board[data-room=bolt].raised #inscription{color:#b6f9db}
+.board[data-room=double] #inscription:before,.board[data-room=double] #inscription:after{background:#efc98b}
+/* Thirteen steps fit beside the heading on a phone. */
+.info h2{flex-shrink:0}
+#trail{min-width:0}
+#trail i{flex-shrink:1}
+@media (max-width:440px){
+ .info h2{font-size:clamp(16px,4.8vw,20px);gap:6px}
+ #number{font-size:16px;padding-right:6px}
+ #trail{gap:4px}
+ #trail i{width:6px;height:6px}
+ #trail .break{margin-left:2px}
+ #chooser #list button{grid-template-columns:32px minmax(0,1fr) auto}
+}
+@media (max-width:360px){
+ #trail{gap:3px}#trail i{width:5px;height:5px}
+ #trail .break{margin-left:1px}
+ #list button .roman{font-size:14px}
+}
+
+/* Both voyages use the same controls. Only one set of instructions is visible. */
+body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
+.brand,nav button{white-space:nowrap}
+#switchMode{color:var(--mint);font:500 14px/1 system-ui,sans-serif}
+#switchMode svg{width:20px;height:20px}
+#counter{white-space:nowrap}
+.ferry #trail{font:500 13px/1.2 system-ui;color:#9ed2c7;white-space:nowrap}
+.ferry #chooser #list button{grid-template-columns:minmax(32px,auto) 1fr auto}
+/* The result and replay notes are deliberately separate. */
+#victory #score{font-size:15px;margin:5px 0 9px}
+#victory #reflection{margin:7px auto 14px;line-height:1.4;text-wrap:balance}
+#victory #reflection:empty{display:none}
+#victory #reflection:empty+#next{margin-top:4px}
+.ferry #reflection{white-space:pre-line;font-variant-numeric:tabular-nums}
+#review #insight{display:block;min-height:0;padding:10px 3px 0;margin:10px auto 0;border-top:1px solid var(--rule);font:16px/1.36 Georgia,serif;color:var(--mint);text-wrap:balance}
+@media(max-width:560px),(max-height:600px){
+ #review #insight{font-size:15px;padding-top:7px;margin-top:7px}
+ #victory #score{font-size:14px}
+}
+@media(max-height:685px){
+ #review #insight{font-size:14px}
+ #review:has(#insight:not([hidden])){padding-top:3px}
+ #victory #reflection{margin:5px auto 9px}
+}
+@media(max-height:635px){
+ #review #difference{min-height:34px;line-height:1.25;margin:2px auto}
+ #review #insight{margin-top:4px;padding-top:4px;line-height:1.22}
+ #scrub{margin:2px auto}
+}
+#more{margin:0 auto 13px}
+.board[data-room="ferry"] #inscription{background:linear-gradient(#173437,#1c3c3b,#122d33);color:#ffdb9a}
+.board[data-room="ferry"].raised #inscription{color:#aeffde}
+@media(max-width:515px){
+ #switchMode,#levels{padding-inline:5px;gap:4px;font-size:13px}
+ .brand{gap:4px}
+ .brand>svg{width:25px}
+ #help{width:35px}
+ nav{gap:0}
+}
+@media(max-width:425px){
+ #switchMode svg,#levels svg{display:none}
+ #switchMode,#levels{padding-inline:6px}
+}
+@media(max-width:370px){
+ .brand>svg{display:none}
+ .brand h1{font-size:22px}
+ #switchMode,#levels{padding-inline:4px;font-size:12px}
+ #help{width:32px}
+ .ferry #trail,.ferry #msg{font-size:12px}
+}
+</style>
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12 13 19"/></symbol>
+<symbol id="turn" viewBox="0 0 32 32"><path d="M7 23a11.3 11.3 0 1 0-2-11M4 5v8h8"/><circle cx="16" cy="16" r="2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17h6M10 21h4M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9"/></symbol>
+<symbol id="corner" viewBox="0 0 32 32"><path fill="#1d2927" stroke="#a38751" d="M0 0H32L23 5H12L5 12V23L0 32Z"/><path fill="#f0d899" d="M7 3l4 4-4 4-4-4z"/></symbol>
+</defs></svg>
+<main>
+<header>
+<div class="brand">
+<svg viewBox="0 0 42 48" fill="none" stroke="#dcb979" stroke-linecap="round" stroke-width="1.8" aria-hidden="true">
+<path d="M4 39V21a17 17 0 0 1 34 0v18m-29-6V21a12 12 0 0 1 24 0v10M1 40h10m22 0h8M3 44h7m23 0h6"/>
+<g class="descentOnly"><path stroke="#94e4c4" stroke-width="3.4" d="M27 21c11 11-17 5-13 17s24-1 7-6C0 26 23 22 20 15"/><path d="M20 10l4 6-4 5-4-5Z" fill="#efca87"/>
+</g><g class="riverOnly"><path fill="#85d5b7" stroke="#94e4c4" d="M7 26q14 5 28-2l-6 9H13Z"/><path d="M9 36L26 12M11 19h20M12 37h18" stroke="#edc57d"/><circle cx="21" cy="19" r="4" fill="#edbd64"/></g></svg><h1 id="brandName">Nil Obstat</h1>
+</div>
+<nav aria-label="Game">
+<button id="switchMode" title="Endless crossings with Charon">
+<svg class="descentOnly" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q9 3 20-1l-4 6H7ZM4 20h16M6 17 16 3M14 11V8h4v4"/></svg>
+<svg class="riverOnly" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-9a9 9 0 0 1 18 0v9M1 21h6m10 0h6M7 18v-6a5 5 0 0 1 10 0v6"/><path d="m12 12 2 3-2 3-2-3Z"/></svg>
+<span id="modeName">The Ferry</span></button>
+<button id="levels" aria-haspopup="dialog"><svg viewBox="0 0 16 16"><path d="M2 3H14M2 8H14M2 13H14"/></svg><span id="levelsName">Chambers</span></button>
+<button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9.3 9a2.75 2.75 0 0 1 5.5 0c0 2.4-2.8 2.3-2.8 4.6m0 3.3v.1"/></svg></button></nav>
+</header>
+<div class="info"><h2><span id="number"></span><span id="name"></span></h2><div id="trail" role="img"></div></div>
+<div class="board">
+<button class="mural" id="frieze" aria-haspopup="dialog"><canvas id="mural" width="1800" height="420" role="img" aria-label="The far bank"></canvas>
+ <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+</button>
+<div id="inscription" lang="la" aria-live="polite" aria-atomic="true"><span id="carved"></span></div>
+<div class="field"><canvas id="stage" role="img" aria-label="Echidna, half woman and half serpent, in a shifting stone chamber. Her gold clasp must reach the sun."></canvas>
+<div id="corners"><svg><use href="#corner"/></svg><svg><use href="#corner"/></svg><svg><use href="#corner"/></svg><svg><use href="#corner"/></svg></div>
+</div>
+</div>
+<div class="play">
+<section id="manual">
+<div id="msg" class="msg" role="status"></div>
+<div class="controls">
+<span id="degrees" aria-label="Heading">0°</span><span id="counter">0 moves</span>
+<button class="turn" id="P" aria-label="Turn counterclockwise ten degrees"><svg><use href="#turn"/></svg><span>Turn</span></button>
+<button class="turn" id="M" aria-label="Turn clockwise ten degrees"><svg style="transform:scaleX(-1)"><use href="#turn"/></svg><span>Turn</span></button>
+<button id="N" aria-label="Slide up"><svg style="transform:rotate(-90deg)"><use href="#arrow"/></svg></button>
+<button id="W" aria-label="Slide left"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
+<button id="pair" aria-pressed="false" aria-label="Pair a turn with a step"><svg viewBox="0 0 24 24"><path d="M10 6H7a6 6 0 0 0 0 12h3M14 6h3a6 6 0 0 1 0 12h-3M7 12h10"/></svg><span>Pair</span></button>
+<button id="E" aria-label="Slide right"><svg><use href="#arrow"/></svg></button>
+<button id="S" aria-label="Slide down"><svg style="transform:rotate(90deg)"><use href="#arrow"/></svg></button>
+</div>
+<div class="tools">
+<button id="undo"><svg viewBox="0 0 24 24"><path d="M10 4L4 10l6 6M5 10h9a6 6 0 1 1 0 12h-3"/></svg>Undo</button>
+<button id="restart"><svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1 7M4 4v6h6"/></svg>Restart</button>
+<button id="sight" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3.4"/></svg>Sight</button>
+<button id="hint"><svg><use href="#bulb"/></svg>Hint</button>
+</div></section>
+<section id="victory" hidden>
+<div id="score"></div>
+<p id="reflection"></p>
+<button id="next" class="primary">Continue</button>
+<div class="row"><button id="again">Play again</button><button id="replay">Compare tilt</button></div>
+</section>
+<section id="review" hidden aria-label="Compare your solution">
+<div class="row"><button id="real" aria-pressed="false">As played</button><button id="fixed" aria-pressed="true">Fixed tilt</button></div>
+<p id="difference" role="status"></p>
+<div id="scrub"><button id="prevMove" aria-label="Previous move">‹</button><input type="range" id="moveRange" aria-label="Move number" min="0" step="1" value="0"><output id="stepReadout"></output><button id="nextMove" aria-label="Next move">›</button></div>
+<button id="closeReview">Back to results</button>
+<p id="insight" hidden></p>
+</section>
+<section id="endTools" hidden aria-label="Replay controls">
+ <button id="repeat" title="Replay ending" aria-label="Replay ending"><svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 0 5M4 4v6h6"/><path d="m10 9 5 3-5 3Z"/></svg></button>
+ <button id="endingCompare" title="Compare tilt" aria-label="Compare tilt"><svg viewBox="0 0 24 24"><path d="M3 4v16M21 4v16M3 12h18M3 8l18 8"/></svg></button>
+ <button id="playWatch" title="Play again" aria-label="Play again"><svg viewBox="0 0 24 24"><path d="M5 5v14M10 5l10 7-10 7Z"/></svg></button>
+ <button id="endMenu" title="Chambers" aria-label="Chambers"><svg viewBox="0 0 24 24"><path d="M3 6h2m4 0h12M3 12h2m4 0h12M3 18h2m4 0h12"/></svg></button>
+</section>
+
+</div></main>
+<dialog id="chooser" aria-labelledby="chooserName"><div class="head"><h2 id="chooserName">Chambers</h2><button class="close" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
+<p id="totals"></p>
+<p class="descentOnly">Start anywhere. Reopen a solved chamber to see your route or play again. For endless crossings with Charon, choose <b>The Ferry</b>.</p>
+<p class="riverOnly">Return to any of the last twelve crossings. Choose <b>The Descent</b> to resume Echidna’s journey.</p>
+<p>Closing or reloading this page clears your progress in both modes.</p>
+<button class="primary" id="more" hidden disabled>Charting a crossing…</button>
+<div id="list"></div>
+</dialog>
+<dialog id="detail" aria-labelledby="stoneName">
+ <div class="head"><h2 id="stoneName"></h2><button class="close" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
+ <div class="pan" tabindex="0" aria-label="Mural"><canvas id="enlarged" width="1800" height="420" role="img"></canvas></div>
+ <div lang="la" class="carving" id="stoneWords"></div>
+ <div class="row"><button id="zoom" aria-pressed="false">Enlarge</button><button id="copyWords" aria-live="polite">Copy Latin</button></div>
+</dialog>
+
+<dialog id="instructions" aria-label="How to play"><div class="head"><h2>How to play</h2><button class="close" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
+<canvas id="portrait" width="840" height="310" aria-hidden="true"></canvas>
+<p id="objective"></p>
+<details id="advice"><summary>Clue for this chamber</summary><p id="clue"></p></details>
+<div class="descentOnly">
+<p><b>Slide.</b> Watch a seam in the floor. A step to the right tips it clockwise. A step to the left tips it back. Sliding up or down leaves the slope unchanged. The floor tilts at the same rate in every chamber.</p>
+<p><b>Turn</b> swings Echidna 10° about the clasp. Her shoulders turn first. The tip of her tail lags behind.</p>
+<p><b>Hold</b> an arrow to preview a move. A red cross marks the first collision. Release to move. To cancel, drag clear of the arrows before you let go.</p>
+<p><b>Sight</b> marks each sideways step of the clasp with a gold dot. The arcs trace three turns in each direction. The dots and arcs don’t tell you whether the way is clear.</p>
+<p><b>Pair</b> lets you turn and slide in one move. Tap Pair, then a straight arrow and a curved arrow in either order. You can also drag from a curved arrow to a straight one. Every chamber can be solved from the start without Pair. After a detour you may need Pair or Undo.</p>
+<p><b>Hint</b> suggests one move from your current position. <b>Undo</b> takes back one move. There’s no move limit.</p>
+<p><b>Compare tilt</b> replays your solution. In <b>Fixed tilt</b> the clasp follows the same path while the floor keeps its starting slope. The replay stops at the first collision. Choose <b>As played</b> to see the whole route.</p>
+</div>
+<div class="riverOnly">
+<p><b>Slide.</b> Watch a line of ripples. A step to the right tips it clockwise. A step to the left tips it back. Sliding up or down leaves the slope unchanged. The river tilts at the same rate on every crossing.</p>
+<p><b>Turn</b> swings the ferry 10° about the gold ring. The tip of the pole trails behind and catches up when you slide.</p>
+<p><b>Hold</b> an arrow to preview a move. A red cross marks the first collision. Release to move. To cancel, drag clear of the arrows before you let go.</p>
+<p><b>Sight</b> outlines the space the boat and pole need. Gold dots mark sideways steps of the ring. The arcs trace three turns each way. The dots and arcs don’t tell you whether the way is clear.</p>
+<p><b>Pair</b> lets you turn and slide in one move. Tap Pair, then a straight arrow and a curved arrow in either order. You can also drag from a curved arrow to a straight one. Every crossing can be solved from the start without Pair. After a detour you may need Pair or Undo.</p>
+<p><b>Hint</b> suggests one move from your current position. <b>Undo</b> takes back one move. There’s no move limit.</p>
+<p><b>Compare tilt</b> replays your crossing. In <b>Fixed tilt</b> the ring follows the same path while the river keeps its starting slope. The replay stops at the first collision. Choose <b>As played</b> to see the whole route.</p>
+</div>
+<p>Tap the mural to enlarge it or copy the Latin.</p>
+<p id="keys">Arrows or WASD to move. Q and E to turn. F to pair. Z to undo. Space for Sight. H for a hint.</p>
+<button class="primary close-ok">Back to the chamber</button>
+</dialog>
+<script type="application/json" id="descent">
+[
+{
+  "key": "bank",
+  "name": "The Far Bank",
+  "scene": "river",
+  "inscription": "Comprime gressum.",
+  "description": "A ferryman holds a lamp. On the far bank, the two heads of a pale hound look in opposite directions.",
+  "result": {
+    "note": "The sun starts two steps up. Five steps to the right are enough.",
+    "clue": "Turn on Sight. Which gold dot lies on the sun?"
+  },
+  "room": {
+    "m": 2,
+    "start": [-5,0,0,0],
+    "s": 0.45,
+    "group": 0,
+    "stones": [
+      {"x0":-1.76,"x1":-1.14,"y0":-5.5,"y1":-1.3448749999999998,"a":0,"b":0.25,"kind":"pier","xy":[-1.76,-5.5,-1.14,-5.5,-1.14,-1.1898749999999998,-1.76,-1.3448749999999998]},
+      {"x0":-1.76,"x1":-1.14,"y0":0.09512500000000003,"y1":5.5,"a":0.25,"b":0,"kind":"pier","xy":[-1.76,0.09512500000000003,-1.14,0.25012500000000004,-1.14,5.5,-1.76,5.5]},
+      {"x0":0.9199999999999999,"x1":1.54,"y0":-5.5,"y1":-0.18350000000000002,"a":0,"b":0.7,"kind":"pier","xy":[0.9199999999999999,-5.5,1.54,-5.5,1.54,0.25050000000000006,0.9199999999999999,-0.18350000000000002]},
+      {"x0":0.9199999999999999,"x1":1.54,"y0":1.4564999999999997,"y1":5.5,"a":0.7,"b":0,"kind":"pier","xy":[0.9199999999999999,1.4564999999999997,1.54,1.8904999999999998,1.54,5.5,0.9199999999999999,5.5]}
+    ]
+  }
+},
+{
+  "key": "sill",
+  "name": "The Sill",
+  "scene": "river",
+  "inscription": "Orthrus\ncustos boum Geryonae.",
+  "description": "A red ox is carved on the stone beside the two-headed hound.",
+  "result": {
+    "clue": "Turn on Sight again. The dots still lead to the sun. Do they go through the opening?"
+  },
+  "offset": 155,
+  "room": {
+    "m": 2,
+    "s": 0.6,
+    "start": [-5,0,0,0],
+    "group": 1,
+    "stones": [
+      {"x0":-1.86,"x1":-1.24,"y0":-5.5,"y1":-2.452,"a":0,"b":0.7,"kind":"pier","xy":[-1.86,-5.5,-1.24,-5.5,-1.24,-2.018,-1.86,-2.452]},
+      {"x0":-1.86,"x1":-1.24,"y0":-0.6519999999999999,"y1":5.5,"a":0.7,"b":0,"kind":"pier","xy":[-1.86,-0.6519999999999999,-1.24,-0.21799999999999986,-1.24,5.5,-1.86,5.5]},
+      {"x0":1.19,"x1":1.81,"y0":-5.5,"y1":0.25000000000000006,"a":0,"b":1,"kind":"pier","xy":[1.19,-5.5,1.81,-5.5,1.81,0.8700000000000001,1.19,0.25000000000000006]},
+      {"x0":1.19,"x1":1.81,"y0":2.33,"y1":5.5,"a":1,"b":0,"kind":"pier","xy":[1.19,2.33,1.81,2.95,1.81,5.5,1.19,5.5]}
+    ]
+  }
+},
+{
+  "key": "pier",
+  "name": "The Pier",
+  "scene": "bronze",
+  "inscription": "Redi dum licet.",
+  "description": "Red cattle run to the left. A man runs to the right, where the bronze breaks off.",
+  "result": {
+    "comparison": "With the tilt fixed, only the lower gap leads out. As the floor tilts, only the upper one does.",
+    "clue": "Try the upper gap. As her head comes down on the far side, watch the tip of her tail."
+  },
+  "room": {
+    "s": 0.375,
+    "start": [-5,0,0,0],
+    "loop": false,
+    "m": 2,
+    "group": 2,
+    "stones": [
+      {"x0":-1.86,"x1":-1.24,"y0":-5.5,"y1":-2.23,"a":0,"b":0,"kind":"pier","xy":[-1.86,-5.5,-1.24,-5.5,-1.24,-2.23,-1.86,-2.23]},
+      {"x0":-1.86,"x1":-1.24,"y0":-0.16999999999999993,"y1":0.27,"a":0,"b":0,"kind":"pier","xy":[-1.86,-0.16999999999999993,-1.24,-0.16999999999999993,-1.24,0.27,-1.86,0.27]},
+      {"x0":-1.86,"x1":-1.24,"y0":2.43,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[-1.86,2.43,-1.24,2.43,-1.24,5.5,-1.86,5.5]},
+      {"x0":1.44,"x1":2.06,"y0":-5.5,"y1":0.8825,"a":0,"b":0.25,"kind":"pier","xy":[1.44,-5.5,2.06,-5.5,2.06,1.0375,1.44,0.8825]},
+      {"x0":1.44,"x1":2.06,"y0":2.7624999999999997,"y1":5.5,"a":0.25,"b":0,"kind":"pier","xy":[1.44,2.7624999999999997,2.06,2.9174999999999995,2.06,5.5,1.44,5.5]}
+    ]
+  }
+},
+{
+  "key": "lowarch",
+  "name": "The Low Arch",
+  "scene": "bronze",
+  "inscription": "Eurytioni bubulco",
+  "description": "A man reaches toward a fallen two-headed dog. The end of a club is visible.",
+  "result": {
+    "clue": "Watch the clasp as it passes below the arch. You can start up again before the tail is clear."
+  },
+  "room": {
+    "s": -0.35,
+    "start": [5,1,16,0],
+    "loop": false,
+    "m": 2,
+    "group": 3,
+    "stones": [
+      {"x0":1.3,"x1":1.8,"y0":1.3,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[1.3,1.3,1.8,1.3,1.8,5.5,1.3,5.5]},
+      {"x0":1.3,"x1":1.8,"y0":-0.65,"y1":1.3,"a":0,"b":0,"kind":"arch","xy":[1.3,-0.65,1.8,-0.65,1.8,1.3,1.3,1.3]},
+      {"x0":1.3,"x1":1.8,"y0":-5.5,"y1":-2.6,"a":0,"b":0,"kind":"pier","xy":[1.3,-5.5,1.8,-5.5,1.8,-2.6,1.3,-2.6]},
+      {"x0":-1.48,"x1":-0.78,"y0":-5.5,"y1":-1.1,"a":0,"b":0,"kind":"pier","xy":[-1.48,-5.5,-0.78,-5.5,-0.78,-1.1,-1.48,-1.1]},
+      {"x0":-1.48,"x1":-0.78,"y0":1.07,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[-1.48,1.07,-0.78,1.07,-0.78,5.5,-1.48,5.5]}
+    ]
+  }
+},
+{
+  "key": "recess",
+  "name": "The Recess",
+  "scene": "bronze",
+  "inscription": "Eurytioni bubulco\nqui cani succurrit\ncanis mater posuit.",
+  "description": "The bronze shows a hand and two muzzles.",
+  "result": {
+    "comparison": "With the tilt fixed, the clasp can stop at the sun. Here it has to go past and come back.",
+    "clue": "There’s room beyond the sun. What could you do with it?"
+  },
+  "reveal": true,
+  "room": {
+    "m": 2,
+    "s": 0.12,
+    "start": [-5,2,0,0],
+    "group": 4,
+    "stones": [
+      {"x0":-3.7719772197078205,"x1":-3.3219772197078203,"y0":-1.2,"y1":0.05,"a":0,"b":0,"kind":"pier","xy":[-3.7719772197078205,-1.2,-3.3219772197078203,-1.2,-3.3219772197078203,0.05,-3.7719772197078205,0.05]},
+      {"x0":-1.24,"x1":1.26,"y0":-5.5,"y1":-2.2912,"a":0,"b":0.8799999999999999,"kind":"pier","xy":[-1.24,-5.5,1.26,-5.5,1.26,-0.09120000000000017,-1.24,-2.2912]},
+      {"x0":-3.3219772197078203,"x1":1.3,"y0":2.3,"y1":5.5,"a":0.25,"b":0,"kind":"pier","xy":[-3.3219772197078203,2.3,1.3,3.4554943049269546,1.3,5.5,-3.3219772197078203,5.5]},
+      {"x0":-6.5,"x1":-4.5,"y0":-5.5,"y1":0,"a":0,"b":0,"kind":"pier","xy":[-6.5,-5.5,-4.5,-5.5,-4.5,0,-6.5,0]}
+    ]
+  }
+},
+{
+  "key": "double",
+  "name": "The Double Arch",
+  "scene": "falls",
+  "inscription": "Singuli transeant.",
+  "description": "Pale figures walk in single file beneath the aqueduct. The last carries a crooked staff.",
+  "result": {
+    "note": "Five steps to the right still suffice for the clasp. The rest of her has to turn both ways.",
+    "clue": "Turn on Sight. Can the clasp follow the same five dots as in the first chamber?"
+  },
+  "room": {
+    "start": [-5,0,0,0],
+    "m": 2,
+    "s": 0.25,
+    "group": 5,
+    "stones": [
+      {"x0":-3.3,"x1":-2.7,"y0":-5.5,"y1":-1.21,"a":0,"b":0.65,"kind":"pier","xy":[-3.3,-5.5,-2.7,-5.5,-2.7,-0.82,-3.3,-1.21]},
+      {"x0":-3.3,"x1":-2.7,"y0":0.79,"y1":5.5,"a":0.7,"b":0,"kind":"arch","xy":[-3.3,0.79,-2.7,1.21,-2.7,5.5,-3.3,5.5]},
+      {"x0":-1.5,"x1":-0.7,"y0":-5.5,"y1":-1.45,"a":0,"b":0.25,"kind":"pier","xy":[-1.5,-5.5,-0.7,-5.5,-0.7,-1.25,-1.5,-1.45]},
+      {"x0":-1.5,"x1":-0.7,"y0":0.55,"y1":5.5,"a":0.25,"b":0,"kind":"arch","xy":[-1.5,0.55,-0.7,0.75,-0.7,5.5,-1.5,5.5]},
+      {"x0":0.94,"x1":1.66,"y0":0.29,"y1":5.5,"a":-0.2,"b":0,"kind":"pier","xy":[0.94,0.29,1.66,0.146,1.66,5.5,0.94,5.5]},
+      {"x0":-10.5,"x1":-3.3,"y0":-5.5,"y1":-2.6,"a":0,"b":0,"kind":"pier","xy":[-10.5,-5.5,-3.3,-5.5,-3.3,-2.6,-10.5,-2.6]},
+      {"x0":-10.5,"x1":-3.3,"y0":2.7,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[-10.5,2.7,-3.3,2.7,-3.3,5.5,-10.5,5.5]}
+    ]
+  }
+},
+{
+  "key": "colonnade",
+  "name": "The Colonnade",
+  "scene": "falls",
+  "inscription": "Mortuis solis.",
+  "description": "Three pale figures stand on worn paving beneath an aqueduct.",
+  "result": {
+    "clue": "When her shoulders reach the second gap, where is her tail?"
+  },
+  "offset": -155,
+  "room": {
+    "s": 0.125,
+    "start": [-5,-1,0,0],
+    "loop": false,
+    "m": 2,
+    "group": 5,
+    "stones": [
+      {"x0":-3.38,"x1":-2.9000000000000004,"y0":-5.5,"y1":-1.41,"a":0,"b":0,"kind":"pier","xy":[-3.38,-5.5,-2.9000000000000004,-5.5,-2.9000000000000004,-1.41,-3.38,-1.41]},
+      {"x0":-3.38,"x1":-2.9000000000000004,"y0":1.41,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[-3.38,1.41,-2.9000000000000004,1.41,-2.9000000000000004,5.5,-3.38,5.5]},
+      {"x0":-1.74,"x1":-1.26,"y0":-5.5,"y1":-2.84,"a":0,"b":0,"kind":"pier","xy":[-1.74,-5.5,-1.26,-5.5,-1.26,-2.84,-1.74,-2.84]},
+      {"x0":-1.74,"x1":-1.26,"y0":-0.15999999999999992,"y1":5.5,"a":0,"b":0,"kind":"arch","xy":[-1.74,-0.15999999999999992,-1.26,-0.15999999999999992,-1.26,5.5,-1.74,5.5]},
+      {"x0":1.115,"x1":1.765,"y0":-5.5,"y1":0.07000000000000006,"a":0,"b":0,"kind":"pier","xy":[1.115,-5.5,1.765,-5.5,1.765,0.07000000000000006,1.115,0.07000000000000006]},
+      {"x0":1.115,"x1":1.765,"y0":2.33,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[1.115,2.33,1.765,2.33,1.765,5.5,1.115,5.5]}
+    ]
+  }
+},
+{
+  "key": "lock",
+  "name": "The Lock",
+  "scene": "falls",
+  "inscription": "Hic mane.",
+  "description": "A pale figure stands beyond the grille by the falls.",
+  "result": {
+    "clue": "When the clasp is through the gate, what can still reach the stone?"
+  },
+  "offset": -240,
+  "grille": [
+    412,
+    -202
+  ],
+  "room": {
+    "s": 0,
+    "start": [-5,-1,0,0],
+    "plate": [-3.15,-2.33,0.78],
+    "m": 2,
+    "group": 6,
+    "stones": [
+      {"x0":-1.8,"x1":-1.2,"y0":-5.5,"y1":-3.1750000000000003,"a":0,"b":-0.15,"kind":"pier","xy":[-1.8,-5.5,-1.2,-5.5,-1.2,-3.265,-1.8,-3.1750000000000003]},
+      {"x0":-1.8,"x1":-1.2,"y0":1.025,"y1":5.5,"a":-0.15,"b":0,"kind":"pier","xy":[-1.8,1.025,-1.2,0.9349999999999999,-1.2,5.5,-1.8,5.5]},
+      {"x0":-1.8,"x1":-1.2,"y0":-3.1750000000000003,"y1":1.025,"a":-0.15,"b":-0.15,"kind":"gate","xy":[-1.8,-3.1750000000000003,-1.2,-3.265,-1.2,0.9349999999999999,-1.8,1.025]},
+      {"x0":1.9900000000000002,"x1":2.71,"y0":-5.5,"y1":0.75,"a":0,"b":0,"kind":"pier","xy":[1.9900000000000002,-5.5,2.71,-5.5,2.71,0.75,1.9900000000000002,0.75]}
+    ]
+  }
+},
+{
+  "key": "bolt",
+  "name": "The Far Bolt",
+  "scene": "falls",
+  "inscription": "Portam post te claude.",
+  "description": "Beyond the grille a blue stone glows in the light of the chasm.",
+  "result": {
+    "clue": "The bars are shut. Which part of Echidna can reach the other side first?"
+  },
+  "grille": [
+    417,
+    215
+  ],
+  "room": {
+    "m": 2,
+    "group": 6,
+    "s": 0.3,
+    "start": [-6,0,27,0],
+    "plate": [-2.45,3.55,0.8],
+    "stones": [
+      {"x0":-3.85,"x1":-3.35,"y0":-5.5,"y1":-2.85,"a":0,"b":0,"kind":"pier","xy":[-3.85,-5.5,-3.35,-5.5,-3.35,-2.85,-3.85,-2.85]},
+      {"x0":-3.85,"x1":-3.35,"y0":-2.85,"y1":0.3,"a":0,"b":0,"kind":"gate","xy":[-3.85,-2.85,-3.35,-2.85,-3.35,0.3,-3.85,0.3]},
+      {"x0":-3.85,"x1":-3.35,"y0":0.3,"y1":4.8,"a":0,"b":0,"kind":"arch","xy":[-3.85,0.3,-3.35,0.3,-3.35,4.8,-3.85,4.8]},
+      {"x0":-3.85,"x1":-3.35,"y0":4.8,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[-3.85,4.8,-3.35,4.8,-3.35,5.5,-3.85,5.5]}
+    ]
+  }
+},
+{
+  "key": "sluice",
+  "name": "The Sluice",
+  "scene": "falls",
+  "inscription": "De statione\nne quis decedat\npriusquam alius succedat.",
+  "description": "An iron grille crosses the empty paving beneath the aqueduct.",
+  "result": {
+    "clue": "As the clasp goes through the gate, what takes its place on the stone?"
+  },
+  "grille": [
+    533,
+    202
+  ],
+  "room": {
+    "s": -0.375,
+    "start": [5,8,18,0],
+    "plate": [-0.52,3.21,0.79],
+    "m": 2,
+    "group": 7,
+    "stones": [
+      {"x0":-10.5,"x1":-1.58,"y0":1.87,"y1":2.44,"a":0,"b":0,"kind":"bar","xy":[-10.5,1.87,-1.58,1.87,-1.58,2.44,-10.5,2.44]},
+      {"x0":-1.58,"x1":2.14,"y0":1.87,"y1":2.44,"a":0,"b":0,"kind":"gate","xy":[-1.58,1.87,2.14,1.87,2.14,2.44,-1.58,2.44]},
+      {"x0":2.14,"x1":10.5,"y0":1.87,"y1":2.44,"a":0,"b":0,"kind":"bar","xy":[2.14,1.87,10.5,1.87,10.5,2.44,2.14,2.44]}
+    ]
+  }
+},
+{
+  "key": "well",
+  "name": "The Well",
+  "scene": "iron",
+  "inscription": "Ditis permissu\ncustos ab Hercule\nad superos eductus.\nAb eodem reductus.",
+  "description": "A heavy chain spans the chasm below a citadel.",
+  "result": {
+    "comparison": "Every route takes the clasp at least six steps below the sun.",
+    "clue": "Watch the tail at the lip of the shaft. How far down must the clasp go before the tail clears it?"
+  },
+  "reveal": true,
+  "room": {
+    "s": 0.875,
+    "start": [-5,0,0,0],
+    "loop": false,
+    "m": 2,
+    "group": 8,
+    "stones": [
+      {"x0":-2.26,"x1":-1.64,"y0":-5.5,"y1":-3.8125000000000004,"a":0,"b":0.25,"kind":"pier","xy":[-2.26,-5.5,-1.64,-5.5,-1.64,-3.6575000000000006,-2.26,-3.8125000000000004]},
+      {"x0":-2.26,"x1":-1.64,"y0":-1.4125,"y1":5.5,"a":0.25,"b":0,"kind":"pier","xy":[-2.26,-1.4125,-1.64,-1.2575,-1.64,5.5,-2.26,5.5]},
+      {"x0":1.3399999999999999,"x1":1.96,"y0":-5.5,"y1":0.8899999999999999,"a":0,"b":0.5,"kind":"pier","xy":[1.3399999999999999,-5.5,1.96,-5.5,1.96,1.2,1.3399999999999999,0.8899999999999999]},
+      {"x0":1.3399999999999999,"x1":1.96,"y0":3.0900000000000003,"y1":5.5,"a":0.5,"b":0,"kind":"pier","xy":[1.3399999999999999,3.0900000000000003,1.96,3.4000000000000004,1.96,5.5,1.3399999999999999,5.5]}
+    ]
+  }
+},
+{
+  "key": "threshold",
+  "name": "The Threshold",
+  "scene": "gate",
+  "inscription": "Cave canem.",
+  "description": "A three-headed hound stands between two fires.",
+  "result": {
+    "comparison": "With the tilt fixed, she can go through headfirst in nine moves, or five with Pair.",
+    "clue": "There’s room to turn around on this side of the gate. Which end should go through first?"
+  },
+  "room": {
+    "m": 2,
+    "s": 0,
+    "start": [-5,0,0,0],
+    "group": 9,
+    "stones": [
+      {"x0":-2.56,"x1":-1.94,"y0":-5.5,"y1":-0.4375,"a":0,"b":0,"kind":"pier","xy":[-2.56,-5.5,-1.94,-5.5,-1.94,-0.4375,-2.56,-0.4375]},
+      {"x0":-2.56,"x1":-1.94,"y0":1.5625,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[-2.56,1.5625,-1.94,1.5625,-1.94,5.5,-2.56,5.5]},
+      {"x0":0.94,"x1":1.56,"y0":-5.5,"y1":-1.68,"a":0,"b":0.5,"kind":"pier","xy":[0.94,-5.5,1.56,-5.5,1.56,-1.3699999999999999,0.94,-1.68]},
+      {"x0":0.94,"x1":1.56,"y0":0.12000000000000002,"y1":5.5,"a":0.5,"b":0,"kind":"pier","xy":[0.94,0.12000000000000002,1.56,0.43000000000000005,1.56,5.5,0.94,5.5]}
+    ]
+  }
+},
+{
+  "key": "watch",
+  "name": "The Watch",
+  "scene": "gate",
+  "inscription": "Cerbero liceat\nOrthrum fratrem visere.\nFilio succedat\nEchidna mater.",
+  "description": "The three-headed hound still stands between the fires.",
+  "result": {
+    "clue": "Her tail is longer than the rest of her. Does the clasp belong halfway between the stones?"
+  },
+  "room": {
+    "s": 0.35,
+    "start": [-5,1,0,0],
+    "r": 0.39,
+    "m": 2,
+    "group": 10,
+    "stones": [
+      {"x0":-0.7,"x1":0.7,"y0":-5.5,"y1":-3.75,"a":0,"b":0,"kind":"pier","xy":[-0.7,-5.5,0.7,-5.5,0.7,-3.75,-0.7,-3.75]},
+      {"x0":-0.7,"x1":0.7,"y0":3.75,"y1":5.5,"a":0,"b":0,"kind":"pier","xy":[-0.7,3.75,0.7,3.75,0.7,5.5,-0.7,5.5]}
+    ]
+  }
+}
+]
+</script>
+<script src="nil_obstat_engine.js"></script>
+</html>
