@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stand By · Brimvik Radio</title>
+<meta name="theme-color" content="#0b2630">
+</head><body>
+<!--
+STAND BY | Editing the campaign
+Put this page beside stand_by_engine.js and open the page. No build step.
+The JSON below is the only level source. Keep the engine file unchanged.
+Duplicate a watch, give it an unused uppercase or numeric ID, and change its
+text, orders and reports. Add chapters with the same structure. No trailing
+commas or comments in JSON. Workshop > Keep > Build a watch lets you do this
+in-game. Download the new levels or single-file edition before closing.
+
+  tip      Optional instructions below the briefing. Omit if unnecessary.
+  orders   Whole seconds (5 to 600), "check" for a surprise estimate,
+           "pair" for staggered calls, or [70,40] for a fixed target pair.
+           In [A,B], A is 60/65/70/75/80, A-B is 30/35/40 and B is at least A/2.
+           Which call comes due first is drawn independently for each pair.
+  opening  Optional ordered list of reports, each dealt once.
+  deck     Recurring list. Use [] alone for quiet, ["*"] for all types,
+           repeat entries for frequency. The default shuffles each rotation.
+  cycle    Set true to deal the recurring list in written order instead.
+  after    Optional text at relief. Separate paragraphs with \n\n.
+
+  Recipe selectors, with an optional @SEED suffix to pin an exact report:
+     radio   radio.length   radio.order       (length clue or B/F order)
+     reckon  reckon.basic   reckon.full       (neither or both legs need two fields)
+     bearing bearing.short  bearing.cross     (edge ray or both directions necessary)
+             bearing.matched                  (both directions, shorter ray length 2)
+             bearing.triad                    (three fixes per pair of posts)
+     caller  caller.plain   caller.negative   (direct or one exclusion)
+     signal  signal.length  signal.one        (length or one group)
+             signal.contrast                  (matched three-way alternatives)
+     log     log.contrast                     (same copy, alternate repairs)
+             log.balanced                     (equal inner and outer error odds)
+  Mixes list one generator per type, in this order. Workshop and debrief
+  pins can go directly in opening or deck. A pin contains no timing order.
+  Codes reproduce choices within an edition, not performance. Keep IDs and
+  existing watches stable when adding content. Change edition if you change
+  existing rules. Avoid a literal closing script tag in JSON text.
+
+  SB3 uses the new schedules in Endless. The engine still recognizes SB1
+  and SB2 codes and their original report recipes. Keep old pins as written.
+  The previous table maps SB1 replay IDs to this edition's watches.
+  Leave it in place when adding watches. Keep existing IDs stable.
+  Each ID can also be linked directly, e.g. #09. A complete replay code
+  after the # repeats the same draw. Saving progress is opt-in per browser.
+  Set custom to true on an extra chapter to exclude it from the main count.
+
+  Optional study on a watch (timed play and Workshop > Pairs)
+  "study": {
+    "lead": [],
+    "between": "reckon",
+    "pairs": [
+      {"title": "Westward", "pins": ["log@8MU", "log@5YZ"],
+       "note": "Working back from A3 distinguishes the two copies."}
+    ]
+  }
+  For a new play the engine chooses one pair, shuffles its two pins and
+  replaces opening with lead, first pin, between, second pin. Then it deals
+  the regular deck. A pin fixes a complete slip. Use two of the same kind
+  with different answers. Write the note so it works in either order. Only
+  the debrief shows the note. Existing C codes keep the ordinary opening,
+  and P codes include the comparison. Keep the ordering of pairs stable.
+  You can also keep two compatible reports in the tray and select
+  Build a watch > Use these reports as a pair. The editor asks for the
+  intervening report type and the explanation to show after both are filed.
+-->
+<script type="application/json" id="levels">
+{
+  "edition": "3",
+  "mixes": {
+    "standard": [
+      "radio",
+      "reckon",
+      "bearing",
+      "caller",
+      "signal",
+      "log"
+    ],
+    "focus": [
+      "radio.order",
+      "reckon.full",
+      "bearing.triad",
+      "caller.negative",
+      "signal.contrast",
+      "log.balanced"
+    ]
+  },
+  "chapters": [
+    {
+      "title": "Taking the watch",
+      "watches": [
+        {
+          "id": "01",
+          "title": "The first call",
+          "brief": "At six I wound the station clock and went down to breakfast. On coming up I found I had been remarkably quick. It was still six.",
+          "tip": "Call Skarven 45 seconds after you take the watch. In the meantime, identify as many callers as you can.",
+          "orders": [
+            45
+          ],
+          "deck": [
+            "caller.plain"
+          ],
+          "opening": [
+            "caller.plain@8"
+          ]
+        },
+        {
+          "id": "02",
+          "title": "The chart",
+          "brief": "The keeper at Havskjer gave me the bearing of a vessel in a gap in the fog. For the distance he referred me to the lookout across the sound. I got another bearing.",
+          "tip": "Call Skarven after 45 seconds. The second call is due 45 seconds after the first.",
+          "orders": [
+            45,
+            45
+          ],
+          "deck": [
+            "bearing.short",
+            "bearing"
+          ],
+          "opening": [
+            "bearing.short"
+          ]
+        },
+        {
+          "id": "03",
+          "title": "The register",
+          "brief": "Sent the clock away by the morning boat. The night man, on his way home, offered to fetch me his watch. The harbour clerk brought up yesterday’s sailings and a bundle of sightings.",
+          "tip": "You can make a call halfway through a report without losing your place.",
+          "orders": [
+            45,
+            45
+          ],
+          "deck": [
+            "caller.plain",
+            "bearing.short"
+          ],
+          "cycle": true
+        }
+      ]
+    },
+    {
+      "title": "Keeping time",
+      "watches": [
+        {
+          "id": "04",
+          "title": "Inside the breakwater",
+          "brief": "The pilot wants three calls made at half-minute intervals while the boats go out. I hung the chart over the pale round patch on the wall.",
+          "orders": [
+            30,
+            30,
+            30
+          ],
+          "deck": [
+            "bearing.matched"
+          ]
+        },
+        {
+          "id": "05",
+          "title": "Clear water",
+          "brief": "The last boat is clear of the breakwater. I could see her wake against the dark water inside long after I had lost sight of her. Skarven wants one more call in a minute and a half.",
+          "orders": [
+            90
+          ],
+          "deck": [
+            "bearing.matched"
+          ]
+        },
+        {
+          "id": "06",
+          "title": "Open line",
+          "brief": "“Brimvik, stand by. I’ll just see to the set.” I laid my pencil down. There is considerable latitude at sea in the use of the word “just”.",
+          "tip": "When asked, estimate how many seconds you’ve been standing by.",
+          "orders": [
+            "check",
+            "check"
+          ],
+          "deck": []
+        },
+        {
+          "id": "07",
+          "title": "While you wait",
+          "brief": "The man with the troublesome set wants two more trials. The clerk saw me with my hands in my pockets and brought up the register.",
+          "tip": "Keep filing reports while you wait.",
+          "orders": [
+            "check",
+            "check"
+          ],
+          "deck": [
+            "caller",
+            "bearing"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Two lines",
+      "watches": [
+        {
+          "id": "08",
+          "title": "One at a time",
+          "brief": "One line in working order. The second man may have his forty seconds as soon as Skarven has done with her seventy.",
+          "orders": [
+            70,
+            40
+          ],
+          "deck": [
+            "caller",
+            "bearing"
+          ]
+        },
+        {
+          "id": "09",
+          "title": "Both at once",
+          "brief": "The fitter got a second line working. My thanks were interrupted by a call.",
+          "tip": "Start each interval when its own order appears.",
+          "orders": [
+            [
+              70,
+              40
+            ]
+          ],
+          "deck": [
+            "caller",
+            "bearing"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "In the fog",
+      "watches": [
+        {
+          "id": "10",
+          "title": "Changing course",
+          "brief": "By noon I could see the drops of water collecting on the aerial wire, but very little beyond it. We shall have to reckon from the last positions the boats gave us.",
+          "orders": [
+            30,
+            60
+          ],
+          "deck": [
+            "reckon.basic",
+            "reckon"
+          ],
+          "opening": [
+            "reckon.basic"
+          ],
+          "study": {
+            "lead": [
+              "reckon.basic"
+            ],
+            "between": "reckon.basic",
+            "pairs": [
+              {
+                "title": "Bergfalk off the point",
+                "pins": [
+                  "reckon.full@2X",
+                  "reckon.full@5"
+                ],
+                "note": "In the extra five minutes before she turns, Bergfalk makes another mile north."
+              },
+              {
+                "title": "Ten minutes out",
+                "pins": [
+                  "reckon.full@6E",
+                  "reckon.full@21"
+                ],
+                "note": "In ten minutes Havørn makes a mile at six knots and two at twelve."
+              }
+            ]
+          }
+        },
+        {
+          "id": "11",
+          "title": "A regular service",
+          "brief": "The ferries mean to keep to the timetable in spite of the fog, so we need to keep time.",
+          "tip": "Make three calls, 45 seconds apart.",
+          "orders": [
+            45,
+            45,
+            45
+          ],
+          "deck": [
+            "caller.plain",
+            "reckon.full"
+          ],
+          "cycle": true
+        },
+        {
+          "id": "12",
+          "title": "Special requests",
+          "brief": "The ferrymen have amended the timetable. I added up the intervals twice. They have contrived to alter every one of them without gaining a second.",
+          "orders": [
+            30,
+            70,
+            35
+          ],
+          "deck": [
+            "caller.plain",
+            "reckon.full"
+          ],
+          "cycle": true
+        },
+        {
+          "id": "13",
+          "title": "The passage log",
+          "brief": "The clerk has copied every course and distance correctly. He has put the boat in the wrong place once on each page.",
+          "orders": [
+            55,
+            "check",
+            52
+          ],
+          "deck": [
+            "log.balanced",
+            "reckon"
+          ],
+          "opening": [
+            "log"
+          ],
+          "study": {
+            "lead": [],
+            "between": "reckon",
+            "pairs": [
+              {
+                "title": "Vardøy’s westward passage",
+                "pins": [
+                  "log@8MU",
+                  "log@5YZ"
+                ],
+                "note": "E3 to B3 is three miles and the log allows two. One of the first two entries must be wrong, so we can trust A3. Work back one mile east and B3 stands. Work back two and line 2 ought to read C3."
+              },
+              {
+                "title": "Bergfalk turns east",
+                "pins": [
+                  "log@GYI",
+                  "log@5YS"
+                ],
+                "note": "B3 to B1 agrees with the log. Look at the turn. One mile east puts Bergfalk at C1, so the last entry should be E1. Two miles put her at D1, so it’s the third entry that needs correcting."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "The harbour office",
+      "watches": [
+        {
+          "id": "14",
+          "title": "The sailing notices",
+          "brief": "I asked a tug where she had come from. The master told me with some heat where she hadn’t come from. Good enough, I guess.",
+          "orders": [
+            40,
+            65,
+            35
+          ],
+          "deck": [
+            "caller.negative",
+            "caller"
+          ],
+          "study": {
+            "lead": [],
+            "between": "caller",
+            "pairs": [
+              {
+                "title": "Two tugs in fog",
+                "pins": [
+                  "caller.plain@1L6E",
+                  "caller.negative@1A4T"
+                ],
+                "note": "Falken sailed from Dalvik and Ravn from Sund."
+              },
+              {
+                "title": "A call for Storvik",
+                "pins": [
+                  "caller.plain@CS0",
+                  "caller.negative@M6R"
+                ],
+                "note": "Bergfalk is bound for Storvik and Alvik for Havøya."
+              }
+            ]
+          }
+        },
+        {
+          "id": "15",
+          "title": "The chart table",
+          "brief": "The fog opened first at Havskjer. For a little while the keeper could see the roofs on our side and we could see only the foot of his tower. Then the boats came into view.",
+          "orders": [
+            40,
+            65,
+            35
+          ],
+          "deck": [
+            "bearing.triad",
+            "bearing"
+          ],
+          "opening": [
+            "bearing.triad"
+          ],
+          "study": {
+            "lead": [],
+            "between": "bearing.triad",
+            "pairs": [
+              {
+                "title": "Across the sound",
+                "pins": [
+                  "bearing@2LL",
+                  "bearing@161"
+                ],
+                "note": "The sighting from A3 puts Havørn on row 3 in either case. From D1, two steps southwest take you to B3 and two southeast to F3."
+              },
+              {
+                "title": "The western light",
+                "pins": [
+                  "bearing@1IM",
+                  "bearing@PW"
+                ],
+                "note": "Both sightings from B1 put Alvik in column B. From A3, one step northeast takes you to B2 and one southeast to B4."
+              }
+            ]
+          }
+        },
+        {
+          "id": "16",
+          "title": "Two trays",
+          "brief": "The clerk put the register on my left and the sightings on my right, moved the ink out of reach of either elbow and went down to supper.",
+          "orders": [
+            60,
+            [
+              70,
+              40
+            ]
+          ],
+          "deck": [
+            "caller.negative",
+            "bearing.triad"
+          ],
+          "cycle": true
+        }
+      ]
+    },
+    {
+      "title": "Interference",
+      "watches": [
+        {
+          "id": "17",
+          "title": "Clear copy",
+          "brief": "The telegraphist sent up three rolls of Morse tape, each wound round a pencil. The first is quite clear, with course and distance written beside each position.",
+          "orders": [
+            50,
+            60
+          ],
+          "deck": [
+            "radio",
+            "radio.order"
+          ],
+          "opening": [
+            "radio.length"
+          ],
+          "study": {
+            "lead": [
+              "radio.length"
+            ],
+            "between": "radio.length",
+            "pairs": [
+              {
+                "title": "Vardøy runs north",
+                "pins": [
+                  "radio.order@A",
+                  "radio.order@8"
+                ],
+                "note": "The dash comes first in B and third in F. A mile north of B5 is B4, and a mile north of F5 is F4."
+              },
+              {
+                "title": "Two miles south",
+                "pins": [
+                  "radio.order@R",
+                  "radio.order@7"
+                ],
+                "note": "Two miles south puts Nordlys on row 3 either way. If the dash comes first she’s at B3. If it comes third she’s at F3."
+              }
+            ]
+          }
+        },
+        {
+          "id": "18",
+          "title": "The short way",
+          "brief": "The ink gives out here and there on the second roll. The telegraphist has put a question mark wherever he couldn’t tell a dot from a dash.",
+          "orders": [
+            50,
+            60
+          ],
+          "deck": [
+            "signal.length",
+            "signal.one"
+          ],
+          "cycle": true
+        },
+        {
+          "id": "19",
+          "title": "Both halves",
+          "brief": "On the last roll I made out a B, put the ship a mile to the north and was very well satisfied with my work till I tried a mile to the south.",
+          "orders": [
+            50,
+            60
+          ],
+          "deck": [
+            "signal.contrast",
+            "signal.contrast",
+            "signal.one"
+          ],
+          "opening": [
+            "signal.contrast"
+          ],
+          "study": {
+            "lead": [],
+            "between": "signal.one",
+            "pairs": [
+              {
+                "title": "A mile from C4",
+                "pins": [
+                  "signal.contrast@K",
+                  "signal.contrast@2"
+                ],
+                "note": "The digit could be 4 or 5 on either slip. The third mark of the letter distinguishes B from C. Of the four possible squares, only B4 and C5 are a mile from C4."
+              },
+              {
+                "title": "A mile from B3",
+                "pins": [
+                  "signal.contrast@X",
+                  "signal.contrast@L"
+                ],
+                "note": "The letter is B. A mile north or south of B3 puts Nordlys at B2 or B4. The fourth mark of the digit is a dash in 2 and a dot in 4."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Evening traffic",
+      "watches": [
+        {
+          "id": "20",
+          "title": "A change of instructions",
+          "brief": "The fog came back with the evening boats. From the window I could hear two of them. On the wireless I had half a dozen.",
+          "orders": [
+            50,
+            "check",
+            45
+          ],
+          "deck": [
+            "*"
+          ]
+        },
+        {
+          "id": "21",
+          "title": "The evening list",
+          "brief": "The harbour office expected fourteen boats in by dark. I made thirteen ticks on the evening list. The clerk made thirteen too, and borrowed my pencil to try again.",
+          "orders": [
+            "pair",
+            45,
+            "pair"
+          ],
+          "deck": [
+            "*"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The night watch",
+      "watches": [
+        {
+          "id": "22",
+          "title": "Last sailing",
+          "brief": "A trawler is overdue. The clerk sent up a bundle of old messages with her last one on top. The space for her name is blank.",
+          "orders": [
+            40,
+            "check",
+            60,
+            35
+          ],
+          "deck": [
+            "*"
+          ],
+          "opening": [
+            "caller.plain@SJ",
+            "log.balanced"
+          ],
+          "after": "The harbour office rang. Havbris, out of Osen, bound for Brimvik. I wrote in her name and left room for the tick."
+        },
+        {
+          "id": "23",
+          "title": "The call sign",
+          "brief": "Havskjer reports a trawler calling at intervals. The keeper can hear the man draw breath between words, but he can’t make out the call sign.",
+          "orders": [
+            45,
+            "pair",
+            "check",
+            55
+          ],
+          "deck": [
+            "*"
+          ],
+          "opening": [
+            "signal.contrast",
+            "bearing.triad"
+          ],
+          "after": "The keeper rang again. “I’ve got her now. Havbris. She wants to know if the light is burning.” It had been burning for an hour."
+        },
+        {
+          "id": "24",
+          "title": "Relief",
+          "brief": "Havbris on the line at last. The keeper has gone out on the gallery to listen for her engine. I can hear a man coming up our stairs, stopping at the turn as he always does.",
+          "orders": [
+            45,
+            "pair",
+            60,
+            "check"
+          ],
+          "deck": [
+            "*"
+          ],
+          "after": "“Brimvik, we have the light.” I asked her to say it again, though it came through perfectly the first time.\n\nThe night man took down the chart and hung his watch on the nail. “I told you I’d fetch it,” he said."
+        }
+      ]
+    }
+  ],
+  "previous": {
+    "01": {
+      "id": "01"
+    },
+    "02": {
+      "id": "02"
+    },
+    "03": {
+      "id": "03"
+    },
+    "04": {
+      "id": "04"
+    },
+    "05": {
+      "id": "05"
+    },
+    "16": {
+      "id": "06"
+    },
+    "17": {
+      "id": "07"
+    },
+    "19": {
+      "id": "08"
+    },
+    "20": {
+      "id": "09"
+    },
+    "06": {
+      "id": "10"
+    },
+    "07": {
+      "id": "11"
+    },
+    "08": {
+      "id": "12"
+    },
+    "09": {
+      "id": "13",
+      "orders": [
+        55,
+        40,
+        60
+      ]
+    },
+    "10": {
+      "id": "14"
+    },
+    "11": {
+      "id": "15"
+    },
+    "12": {
+      "id": "16",
+      "orders": [
+        40,
+        65,
+        35
+      ]
+    },
+    "13": {
+      "id": "17"
+    },
+    "14": {
+      "id": "18"
+    },
+    "15": {
+      "id": "19"
+    },
+    "18": {
+      "id": "20"
+    },
+    "21": {
+      "id": "21"
+    },
+    "22": {
+      "id": "22"
+    },
+    "23": {
+      "id": "23"
+    },
+    "24": {
+      "id": "24"
+    }
+  }
+}
+</script>
+<main id="root" class="wrap">Opening Brimvik Radio… For the website, place stand_by_engine.js next to this HTML file. For a local phone copy, use stand_by_phone.html.</main><dialog id="guide"></dialog>
+<script src="stand_by_engine.js"></script>
+</body></html>
