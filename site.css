@@ -539,15 +539,8 @@ a.fn-back {
 .games-page .games-list a {
   font-weight: bold;
 }
-.games-page .games-list a:not([href]) {
-  color: #444;
-  text-decoration: none;
-}
 .games-page .games-list span::before {
   content: "— ";
-}
-.games-page .availability {
-  font-style: italic;
 }
 body.freestyle01.games-page ul.menu a[aria-current] {
   border-color: #3288a8;
