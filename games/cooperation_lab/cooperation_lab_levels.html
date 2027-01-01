@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f4ed"><title>Cooperation Lab · Spatial evolution</title>
+<style>:root{--paper:#f6f5ef;--white:#fffefa;--ink:#193335;--muted:#536965;--line:#d9e1da;--teal:#006e60;--pale:#e1f3ea;--amber:#a34720;--violet:#684094;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;font:15px/1.42 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--paper)}
+[hidden]{display:none!important}h1,h2,h3,p{margin:0}h1{font:normal 36px/1.15 Georgia,serif;letter-spacing:-1.25px}h2{font-size:19px;font-weight:630;letter-spacing:-.45px}h3{font-size:15px;font-weight:650;letter-spacing:-.2px}
+button,input,select,textarea{appearance:auto;min-width:0;background:var(--white);border:1px solid #c4d1ca;border-radius:8px;min-height:40px;padding:8px 11px;color:inherit;font:inherit;touch-action:manipulation}
+button{font-size:14px;font-weight:585;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;letter-spacing:-.12px;line-height:1.25}
+input,select,textarea{width:100%;font-size:15px;font-weight:410}input[type=number]{appearance:textfield}input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:none}input[type=range],input[type=checkbox]{accent-color:var(--teal);padding:0;min-height:initial;margin:0}
+input[type=range]{min-height:30px}input[type=checkbox]{width:18px;height:18px;flex:none}label{display:block;font-size:13px;font-weight:590;min-width:0}label>input,label>select,label>textarea,label>.row{margin-top:5px}select{cursor:pointer;padding:7px 5px 7px 9px}
+button:hover:not(:disabled){background:#f0f5ef;border-color:#9ab4a9}button:active:not(:disabled){transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--teal);border-color:var(--teal);color:white}button.primary:hover:not(:disabled){background:#00594c}button.link{padding:0;border:none;background:none;color:var(--teal);font-size:13px;min-height:28px}
+button.link:hover:not(:disabled){background:none;text-decoration:underline}.icon{width:17px;height:17px;flex:none}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,canvas:focus-visible,textarea:focus-visible{outline:3px solid #359bc9;outline-offset:2px}
+main{max-width:1120px;margin:auto;padding:0 26px 28px}
+header,nav,.brand,.row,.spread,.playcontrols,.tools,.dialoghead,footer,.boardHeader,.check{display:flex;align-items:center;gap:9px}
+header,.spread,.boardHeader,.dialoghead,footer{justify-content:space-between}footer,.row,.spread{flex-wrap:wrap}
+header{padding:21px 0 18px}.brand{gap:12px}header button{background:transparent}header nav button:last-child{border-color:transparent}
+#transport{background:#142f31;color:#fcfff8;border-radius:14px;padding:13px 18px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;box-shadow:0 3px 8px #152c2810}
+.clock{display:flex;gap:12px;align-items:center}.eyebrow{text-transform:uppercase;font:600 11px/1.2 var(--mono);letter-spacing:1.1px;color:#b0cbc5}
+.clock strong{font-size:26px;line-height:1.2;letter-spacing:-.6px;font-weight:590}
+#transport button,#transport select{min-height:39px;background:#ffffff0b;border:1px solid #ffffff30;color:inherit;font-weight:570}
+#transport select{width:auto;font-size:14px}#transport option{color:var(--ink);background:#fff}#transport button:hover:not(:disabled){background:#ffffff18}
+#transport .run{min-width:88px;color:#10312f;background:#78e3c4;border-color:#78e3c4}#transport .run:hover{background:#94f8d8!important}#transport .run.playing{background:#ffd3a2;border-color:#ffd3a2}
+.playcontrols,.tools{gap:6px}.tools{justify-content:flex-end}#undo{padding:7px 9px}
+#workspace{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"board desk" "history desk" "counts desk";align-items:start;gap:14px 18px;margin:18px 0}
+.card{padding:18px;background:var(--white);border:1px solid var(--line);border-radius:15px;min-width:0;box-shadow:0 2px 4px #132a2103}
+#population{grid-area:board}#desk{grid-area:desk;padding:0;scroll-margin-top:14px}#history{grid-area:history}#decisions{grid-area:counts;padding:8px 18px}
+#population>.spread select,#history select,#game{width:auto;font-size:14px;min-height:36px}#boards{display:grid;gap:14px;margin-top:10px}
+#boards.pair{grid-template-columns:repeat(2,minmax(0,1fr))}.branch{min-width:0}
+.boardHeader{margin-bottom:9px;font-size:13px;gap:4px}.branch:not(.splitBoard) .boardHeader{margin:3px 0 10px;color:var(--muted)}
+.boardHeader button{height:auto;width:100%;min-height:36px;padding:5px 8px;justify-content:space-between;font-size:13px}
+.boardHeader button b{font-size:14px}.branch[data-id="0"] button[aria-pressed=true],#targets button:first-child[aria-pressed=true]{background:var(--pale);border-color:#79b6a3;color:var(--teal)}
+.branch[data-id="1"] button[aria-pressed=true],#targets button:nth-child(2)[aria-pressed=true]{background:#f3eafc;border-color:#b298d3;color:var(--violet)}
+canvas{max-width:100%;display:block}canvas.grid{cursor:crosshair;touch-action:manipulation;width:100%;height:auto;aspect-ratio:1;border-radius:10px;background:#102c2d}
+.pair .grid{border-radius:7px}.stats{display:grid;grid-template-columns:1fr .93fr auto;padding:12px 0 0;gap:7px}
+.stats span,.tiles span{display:block;color:var(--muted);font-size:12px;font-weight:540}.stats b{display:block;font-size:24px;font-weight:590;letter-spacing:-.7px;line-height:1.25;overflow-wrap:anywhere}
+.stats div:first-child b{color:var(--teal)}.branch[data-id="1"] .stats div:first-child b{color:var(--violet)}
+.pair .stats{display:block}.pair .stats div{display:flex;justify-content:space-between;align-items:center;gap:2px;margin:2px 0}.pair .stats b{font-size:16px;letter-spacing:-.35px}
+.legend{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:550;color:var(--muted);margin-top:13px}.legend i{height:7px;flex:1;border-radius:9px;background:linear-gradient(90deg,#ffa45c,#334446 50%,#55dfbf)}
+.mapfoot{margin-top:8px;color:var(--muted);font-size:12px}.subtle,.tiny{font-size:13px;color:var(--muted)}.tiny{font-size:12px}
+p.subtle,#mapNote:not(:empty){margin-top:8px}#mapNote:empty{display:none}
+#history{padding-bottom:12px}#history select{font-size:13px;padding:5px 4px}#history .row{gap:5px}
+#plot{width:100%;height:150px;margin:12px 0 2px}#seriesKey i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+#seriesKey{overflow-wrap:anywhere;flex:1}#seriesKey b{margin-right:10px}
+table{width:100%;border-collapse:collapse;color:var(--ink);font-size:13px;text-align:right}td,th{padding:7px 3px;border-bottom:1px solid var(--line);font-weight:450}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:550}tbody tr:last-child td{border:0}#counts tr td:last-child{color:var(--teal)}
+#tabs{padding:6px 8px 0;gap:0;border-bottom:1px solid var(--line)}#tabs button{font-size:14px;min-height:46px;flex:1;border:none;background:transparent;border-bottom:3px solid transparent;border-radius:0;padding:6px;color:var(--muted)}
+#tabs button[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}#tabs button:hover{background:var(--pale)}#targets{padding:13px 18px 6px}#targets button{min-height:32px;padding:5px 14px}
+.pad{padding:18px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields label>span{min-width:0}.fields select{font-size:14px}
+.split{border-top:1px solid var(--line);padding-top:15px;margin:15px 0 10px}
+#matrix{display:grid;grid-template-columns:.65fr 1fr 1fr;gap:7px;align-items:center;font-weight:550}
+#matrix>span{font-size:13px;color:var(--muted)}#matrix>span:nth-child(2),#matrix>span:nth-child(3){text-align:center}
+#matrix label{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 11px;background:#f0f2eb;border-radius:8px;color:var(--muted);font-family:var(--mono)}
+#matrix label.good{background:var(--pale);color:var(--teal)}#matrix input{border-color:transparent;margin:0;min-height:35px;padding:5px;text-align:center;color:var(--ink);font-size:16px;font-family:system-ui,sans-serif}
+details{margin-top:15px;border-top:1px solid var(--line);padding-top:9px}
+details+details{margin-top:6px}summary{font-size:14px;font-weight:570;color:var(--teal);cursor:pointer;padding:7px 0}summary::marker{color:#698e84}
+details[open]>summary{margin-bottom:7px}details[open]{padding-bottom:10px}#decisions details{padding-top:0;margin-top:0;border:none}
+#pending{margin-top:14px}.square{padding:6px;min-height:34px;min-width:36px}#which{margin-bottom:14px}
+#which b{font-size:14px}#which .row{gap:6px}.tiles{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.tiles div{padding:8px 11px;background:#f2f4ee;border-radius:8px;min-width:0}
+.tiles b{font-size:16px;font-weight:570;overflow-wrap:anywhere}.check{margin-top:13px;font-size:13px}
+.nowrap{flex-wrap:nowrap}.gap,#openEditor{margin-top:12px}#genes{display:grid;grid-template-columns:1.2fr 1fr 1fr .85fr;align-items:center;gap:6px;font-size:12px;margin-bottom:12px}
+#genes input{padding:6px;min-height:38px}#genes output{color:var(--teal);text-align:right}
+#genes b{font-weight:580;color:var(--muted)}#lineage p{margin:8px 0}
+footer{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+dialog{width:min(94vw,490px);max-height:90vh;max-height:90dvh;color:var(--ink);border:1px solid var(--line);padding:0;border-radius:17px;background:var(--white);overscroll-behavior:contain;box-shadow:0 16px 100px #133f3726}
+dialog::backdrop{background:#09242973;backdrop-filter:blur(3px)}.dialoghead{padding:14px 18px 10px;border-bottom:1px solid var(--line)}.dialoghead button{padding:7px;border:none;background:transparent;min-height:34px}dialog p{margin:0 0 14px}#experiment{padding:11px 13px;background:#ecf5ed;border-radius:9px;font-size:14px;margin:12px 0}#experiment p{margin:0}#presetAnswer{margin-top:6px;padding:0}#presetAnswer summary{padding:8px 0 2px}#presetAnswer[open]{padding-bottom:2px}@media(max-width:460px){#newForm .fields>label:nth-child(n+3){grid-column:1/-1}}
+#shareText{word-break:break-all;font:13px/1.4 var(--mono)}
+.toast{position:fixed;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#193537;color:white;min-width:200px;width:max-content;max-width:94vw;border-radius:11px;box-shadow:0 5px 25px #001a2025;z-index:9;padding:12px 17px;font-size:14px;text-align:center;pointer-events:none}
+@media(min-width:851px){#workspace{grid-template-areas:"board desk" "board history" "counts history";grid-template-rows:auto auto 1fr}
+#workspace.double{grid-template-areas:"board desk" "history desk" "counts desk"}
+#transport{position:sticky;top:6px;z-index:2}
+#desk,#population{scroll-margin-top:92px}#transport{grid-template-columns:1fr auto 1.25fr}.clock{display:block}.clock strong{display:block}}
+@media(max-width:998px){main{padding:0 15px 25px}#transport{gap:8px;padding:11px}.tools button,.playcontrols button{padding:8px}#transport .run{min-width:73px}#workspace{gap:12px}.card,.pad{padding:14px}}
+@media(max-width:850px){main{max-width:598px;margin:auto;padding:0 12px 20px}h1{font-size:30px}.brand{gap:8px}.brand svg{width:29px;height:auto}header{padding:13px 0}#transport{display:flex;flex-wrap:wrap;justify-content:space-between;padding:10px 13px;gap:8px 6px}.clock strong{font-size:21px}.playcontrols{order:3;width:100%;justify-content:space-between}.playcontrols button{flex:1}.tools button,.tools #undo{font-size:13px;padding:4px 8px}#transport .tools button{min-height:33px}.tools{gap:5px}.clock{gap:8px}.clock strong{font-size:22px}#transport .run{min-width:74px;flex:1.4}
+#workspace,#workspace.double{display:flex;flex-direction:column;margin:10px 0;gap:10px}#workspace>.card{width:100%}.card,.pad{padding:13px}#desk{order:2}#history{order:3}#decisions{order:4}#population{order:1}.stats b{font-size:21px}.optional{display:none}header nav{gap:1px}header button{padding:6px}#mapMode{max-width:59%}#history h2{font-size:16px}#tabs button{min-height:42px}.boardHeader button{font-size:12px}#matrix input,.fields select,input,select{font-size:16px}#mapNote{font-size:12px}.tools .icon{width:15px;height:15px}footer{gap:6px}footer span:nth-child(2){display:none}}
+@media(max-width:460px){h1{font-size:26px}h2{font-size:17px}.brand svg{width:27px}.eyebrow{font-size:10px}.playcontrols{gap:4px}#transport .playcontrols button,#transport select{padding:7px 5px;font-size:13px}#transport .run{min-width:69px}header button{font-size:13px}.fields{gap:8px}#boards{gap:10px}.boardHeader button{padding:4px 6px}.card,.pad{padding:11px}#matrix label{padding:3px 5px}#history .row{max-width:100%;flex-wrap:wrap}#history select{width:auto}#matrix>span{font-size:12px}.pair .stats span{font-size:11px}.pair .stats b{font-size:14px}.mapfoot{gap:4px}#board0 .boardHeader{font-size:12px}}
+@media(max-width:379px){main{padding:0 7px 18px}.brand svg{display:none}h1{font-size:23px}#transport{padding:8px}#transport .tools button{padding:4px 6px}.tools .icon{display:none}.tools #undo .icon{display:block}.fields select{font-size:14px}.clock strong{font-size:18px}#history .spread{gap:3px}#history select{font-size:13px}.pair .stats span{font-size:10px}.pair .stats b{font-size:12px}.pair .stats div{flex-wrap:wrap}#newForm>.fields:not(#bounds){grid-template-columns:1fr}#boards{gap:6px}.pair .boardHeader button{font-size:11px}}
+
+#population.opening>.spread{flex-wrap:nowrap}
+#population.opening h2{color:var(--teal);font:normal 25px/1.1 Georgia,serif;letter-spacing:-.7px;text-wrap:balance}
+#population.opening .boardHeader{font-size:14px;color:var(--ink)}
+#population.opening #mapMode{flex:none}
+@media(max-width:980px){#population.opening h2{font-size:21px}}
+@media(max-width:460px){#population.opening h2{font-size:20px}#population.opening #mapMode{padding-inline:5px 0;font-size:13px}}
+@media(max-width:379px){#population.opening h2{font-size:18px}#population.opening #mapMode{font-size:12px}#population.opening .boardHeader{font-size:13px}}
+@media(max-width:339px){#population.opening>.spread{gap:4px}#population.opening h2{font-size:16px}}
+@media(max-width:850px) and (min-height:640px){#transport{position:sticky;top:4px;z-index:3}html{scroll-padding-top:113px}#desk,#population{scroll-margin-top:0}}
+@media(max-width:460px){.cl-replay .cl-op select{font-size:14px}.cl-replay .cl-table th{font-size:11px}}
+/* Saves and portable files */
+#savesDialog{width:min(94vw,490px)}
+#savesDialog .dialoghead{position:sticky;top:0;background:var(--white);z-index:1}
+#savesDialog p{margin:7px 0 0}
+#liveSave{background:#edf5ee;color:#37605a;padding:10px 12px;border-radius:9px;margin-bottom:14px;font-size:13px;gap:3px 8px}
+#liveSave b{color:var(--teal);font-size:14px;font-weight:630}
+#saveName{font-size:16px}
+.saveActions{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.saveActions button,#browseFile{padding:8px 5px}
+#saveFeedback:not(:empty){background:#e8f4ed;color:#005b50;border-radius:8px;padding:9px 11px;font-size:13px;margin-top:12px;overflow-wrap:anywhere}
+#saveFeedback.error:not(:empty){background:#fdf0e6;color:#913718}
+#importRow{border-block:1px solid var(--line);padding:13px 0;margin-top:15px;font-size:13px;font-weight:550}
+#libraryHead{margin:12px 0 6px}
+#clearSaves{color:var(--amber);font-size:13px}
+.slot{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.slot:first-child{border:none;padding-top:5px}.slot:last-child{padding-bottom:0}
+.slot b,.slot small{display:block;overflow-wrap:anywhere}
+.slot b{font-size:15px;font-weight:620;line-height:1.25;margin-bottom:4px}
+.slot small{font-size:12px;color:var(--muted);line-height:1.45}
+.slot button{min-width:39px;padding:9px}.slot [data-action=delete]{color:var(--amber)}
+#saveSubject{font-size:15px;font-weight:600;border-left:3px solid #72c7aa;background:#edf5ee;border-radius:3px 8px 8px 3px;overflow-wrap:anywhere;padding:11px 13px;white-space:pre-line}
+#confirmPanel #saveWarning{font-size:14px;margin:14px 0}#confirmPanel .row{margin-top:14px}
+#confirmSave.remove{background:var(--amber);border-color:var(--amber)}
+#savesDialog button:focus-visible{outline-offset:1px}
+#timeDialog .fileLink{margin-bottom:16px;gap:8px;padding:11px 12px;border-radius:10px;background:#eef5ee;color:var(--muted);font-size:13px}
+.fileLink button{flex:none}.fileLink span{flex:1;min-width:115px}
+@media(max-width:460px){.slot{gap:5px}.slot b{font-size:14px}.saveActions button,#browseFile{font-size:13px}#timeDialog .fileLink{padding:9px}#importRow{font-size:12px}header nav button{min-width:32px}}
+@media(max-width:379px){.saveActions .icon,#browseFile .icon{display:none}#importRow{gap:5px}#timeDialog .fileLink span{min-width:90px;font-size:12px}#timeDialog .fileLink button{font-size:13px;padding:8px}#savesDialog .dialoghead{padding:9px 12px}header nav button{padding:5px}header nav #newRun{gap:4px}header nav #newRun .icon{display:none}}
+/* The guide is readable without opening the optional mathematical notes. */
+#guide{width:min(94vw,635px);scroll-padding-top:66px}
+#guide .dialoghead{position:sticky;top:0;z-index:2;background:var(--white);padding:10px 20px;border-bottom:1px solid var(--line)}
+#guide .dialoghead button{min-width:40px;min-height:40px}
+#guide .copy{padding:19px 25px 11px}
+#guide h3{font:normal 29px/1.15 Georgia,serif;letter-spacing:-.75px;margin:0 0 13px}
+#guide p{font-size:15px;line-height:1.53;color:#2e4849;margin:0 0 12px}
+#guide b{font-weight:640;color:#1f4141}#newForm>.fields:not(#bounds)>label:nth-child(n+3){grid-column:1/-1}#edit .row:has(#strategy){flex-wrap:wrap}#strategy{width:auto;min-width:0;max-width:100%;flex-grow:1}@media(max-width:400px){#rules>.fields:first-child,#edit .fields{grid-template-columns:1fr}#strategy,#start{font-size:13px}}#guide .moralQuote{margin:2px 0 15px;border-left:3px solid #79b6a3;padding:1px 0 1px 14px}#guide .moralQuote blockquote{margin:0}#guide .moralQuote blockquote p{font:normal 18px/1.34 Georgia,serif;color:var(--ink);margin:0 0 5px}#guide .moralQuote figcaption p{margin:0;color:var(--muted);font-size:13px}
+#guide .guideStart{margin:17px 0;background:#ecf5ee;padding:13px 16px;border-radius:11px;font-size:14px}
+#guide .copy>details{margin:0;padding:0}
+#guide .copy>details>summary{padding:12px 0;font-size:16px;font-weight:590;min-height:46px;letter-spacing:-.2px}
+#guide .copy>details[open]{padding-bottom:7px}
+#guide .copy>details[open]>summary{margin-bottom:0}
+#guide a{color:var(--teal);text-decoration:underline;text-underline-offset:2px}
+#guide .fine{margin:12px 0;padding:0 12px;border:0;border-left:3px solid #bad5ca;background:#f3f6f1;border-radius:0 9px 9px 0}
+#guide .fine summary{padding:10px 0}
+#guide .fine[open]{padding-bottom:1px}
+#guide .fine p{font-size:14px}
+#guide .equation,#guide .fine .equation{font:18px/1.25 Georgia,serif;text-align:center;margin:8px 0 12px}
+#guide .strategies{font-size:14px;margin:8px 0 14px;line-height:1.3}
+#guide .strategies caption{font-size:13px;color:var(--muted);text-align:left;margin-bottom:6px}
+#guide .strategies td,#guide .strategies th{text-align:center;padding:8px 4px}
+#guide .strategies th:first-child{text-align:left;width:32%;padding-left:6px}
+#guide .strategies th{color:#274242;font-weight:560}
+#guide .strategies thead{background:#e3eee6}
+#guide .strategies tbody tr:nth-child(even){background:#f6f6f1}
+#guide .strategies td:nth-child(2n){border-left:1px solid var(--line)}
+#guide .strategies .yes{color:#006050;font-weight:640}
+#guide .strategies .no{color:#9e441d}
+@media(max-width:550px){
+ #guide{width:calc(100% - 18px);max-width:calc(100% - 18px);max-height:93dvh}
+ #guide .copy{padding:14px 16px 10px}#guide .dialoghead{padding:5px 14px}
+ #guide h3{font-size:26px}#guide p{line-height:1.46}
+ #guide .copy>details>summary{font-size:15px}#guide .guideStart{padding:11px 12px}
+ #guide .strategies{font-size:13px}#guide .strategies th,#guide .strategies td{padding:7px 2px}
+ #guide .strategies thead th{font-size:12px}
+ #guide .strategies th:first-child{padding-left:3px}
+ #guide .strategies tbody th{font-size:12px}
+}
+@media(max-width:369px){
+ #guide .copy{padding:14px 11px 8px}
+ #guide .strategies th:first-child{width:27%}
+ #guide .strategies{font-size:12px}#guide .strategies thead th{font-size:11px}
+ #guide .fine{padding:0 8px}#guide .equation{font-size:16px}
+}
+</style>
+</head><body>
+<main>
+<header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true" width="37" height="37"><rect x="1" y="1" width="38" height="38" rx="10" fill="#133a39"/><path fill="#60d7be" d="M7 7h11v11H7zM22 7h11v11H22zM22 22h11v11H22z"/><path fill="#ffa35d" d="M7 22h11v11H7z"/></svg><h1>Cooperation Lab</h1></div>
+<nav><button id="newRun"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>New run</button><button id="saveMenu" aria-label="Saves and files" title="Saves and files"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l4 4v12H4Z M8 4v6h8V4 M8 20v-6h9v6"/></svg><span class="optional">Saves</span></button><button id="help" aria-label="Guide"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 .01 0M9 9c0-4 6-4 6 0 0 2-3 2-3 5M12 17v.1"/></svg><span class="optional">Guide</span></button></nav></header>
+<section id="transport" aria-label="Simulation controls">
+<div class="clock"><span class="eyebrow">Generation</span><strong id="gen">0</strong></div>
+<div class="playcontrols">
+<button id="run" class="run" aria-keyshortcuts="Space" title="Run or pause (space bar)"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4L19 12 6 20Z"/></svg>Run</button>
+<button id="one" aria-label="Step one generation" aria-keyshortcuts="ArrowRight" title="Advance one generation (right arrow)">+1</button><button id="ten">+10</button><button id="hundred">+100</button>
+<select id="speed" aria-label="Generations per second"><option value="1">1 / s</option><option value="2">2 / s</option><option value="5" selected>5 / s</option><option value="10">10 / s</option><option value="20">20 / s</option><option value="40">40 / s</option></select>
+</div>
+<div class="tools"><button id="fork" title="Copy this population and run the two branches together"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6v14m0-4c8 0 12-3 12-10M15 8l3-3 3 3M3 8l3-3 3 3"/></svg>Fork</button><button id="time"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 .01 0M12 6v6l4 2"/></svg>Time</button><button id="undo" title="Undo the last change" aria-label="Undo the last change" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5L3 10l5 5M4 10h10a5 5 0 1 1 0 10h-3"/></svg></button></div>
+</section>
+<div id="workspace">
+<section id="population" class="card">
+<div class="spread"><h2 id="populationTitle">Population</h2><select id="mapMode" aria-label="Board coloring"><option value="C">Cooperation</option><option value="genes">Six decisions</option><option value="R">Reciprocity</option><option value="P">Mean payoff</option><option value="J">Eigenjesus</option><option value="M">Eigenmoses</option><option value="G">Allele gap</option><option value="strategy">Response to C / D</option><option value="0">Local opening</option><option value="1">Random opening</option><option value="2">After CC</option><option value="3">After CD</option><option value="4">After DC</option><option value="5">After DD</option></select></div>
+<div id="boards">
+<div class="branch" data-id="0" id="board0" >
+<div class="boardHeader"><button data-board="0" id="choose0" hidden></button><span id="single0"></span></div>
+<canvas id="grid0" tabindex="0" class="grid" width="500" height="500" aria-label="Population"></canvas>
+<div class="stats"><div><span>Cooperation</span><b id="coop0">—</b></div><div><span>Payoff</span><b id="pay0">—</b></div><div><span>Reciprocity</span><b id="rec0">—</b></div></div></div><div class="branch" data-id="1" id="board1" hidden>
+<div class="boardHeader"><button data-board="1" id="choose1" hidden></button><span id="single1"></span></div>
+<canvas id="grid1" tabindex="0" class="grid" width="500" height="500" aria-label="Population"></canvas>
+<div class="stats"><div><span>Cooperation</span><b id="coop1">—</b></div><div><span>Payoff</span><b id="pay1">—</b></div><div><span>Reciprocity</span><b id="rec1">—</b></div></div></div>
+</div>
+<div class="legend" id="scale"><span id="leftEnd">Defect</span><i></i><span id="rightEnd">Cooperate</span></div>
+<div id="mapNote" class="subtle"></div>
+<div class="spread mapfoot"><button class="link" id="inspect"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M4 16v4h4M12 8a4 4 0 1 0 .01 0"/></svg>Inspect a site</button><span id="setupSummary"></span></div>
+</section>
+<section id="history" class="card">
+<div class="spread"><h2>History</h2><div class="row nowrap"><select id="chartMode" aria-label="History metric"><option value="C">Cooperation</option><option value="P">Payoff</option><option value="R">Reciprocity</option><option value="G">Allele gap</option><option value="0">Local opening</option><option value="1">Random opening</option><option value="2">After CC</option><option value="3">After CD</option><option value="4">After DC</option><option value="5">After DD</option></select><select id="smooth" aria-label="Chart average"><option value="1">Raw</option><option value="10" selected>10 gen</option><option value="20">20 gen</option><option value="50">50 gen</option></select></div></div>
+<canvas id="plot" role="img" aria-label="Population history"></canvas>
+<div class="spread"><div id="seriesKey" class="tiny"></div><button id="export" class="link"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>CSV</button></div>
+</section>
+<section class="card" id="desk">
+<div id="targets" hidden class="spread"><b>Editing</b><div class="row"><button data-board="0">A</button><button data-board="1">B</button></div></div>
+<nav id="tabs" aria-label="Workspace"><button data-tab="rules" aria-pressed="true">Rules</button><button data-tab="site">Inspect</button><button data-tab="edit">Intervene</button></nav>
+<div class="pad">
+<section id="which" hidden>
+<div class="spread"><div class="row"><button class="square" id="prev" aria-label="Previous site"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b id="coord"></b><button class="square" id="next" aria-label="Next site"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div><span id="siteStat" class="tiny"></span></div>
+</section>
+<form id="rules">
+<div class="fields">
+<label>Parent selection<select id="law"><option value="0">Payoff</option><option value="1">Eigenjesus</option><option value="2">Eigenmoses</option><option value="3">Neutral drift</option></select></label>
+<label>Expression<select id="express"><option value="max">D recessive · max</option><option value="min">C recessive · min</option><option value="mean">Neither · mean</option></select></label></div>
+<p id="scoreNote" class="subtle"></p>
+<div class="spread split"><h3>Payoffs</h3><select id="game" aria-label="Payoff preset"><option value="pd">Prisoner’s Dilemma</option><option value="snow">Snowdrift</option><option value="stag">Stag Hunt</option><option value="harmony">Harmony</option><option value="custom">Custom</option></select></div>
+<div id="matrix"><span></span><span>They play C</span><span>They play D</span>
+<span>Play C</span><label>R<input id="R" aria-label="Reward for CC" type="number" required min="0" step="any"></label><label>S<input id="S" aria-label="Payoff for CD" type="number" required min="0" step="any"></label>
+<span>Play D</span><label>T<input id="T" aria-label="Temptation for DC" type="number" required min="0" step="any"></label><label>P<input id="P" aria-label="Punishment for DD" type="number" required min="0" step="any"></label>
+</div>
+<p class="subtle" id="advice"></p>
+<details><summary>Encounters &amp; boundaries</summary>
+<div class="fields">
+<label>Opponents<select id="opp"><option value="both">Local + random</option><option value="local">Local only</option><option value="random">Random only</option></select></label>
+<label>Edges<select id="wrap"><option value="1">Wrap around</option><option value="0">Hard edges</option></select></label>
+<label>Rounds per match<input id="rounds" type="number" min="1" max="100" step="1" required></label>
+<label>Random matches per creature<input id="extra" type="number" min="1" max="20" step="1" required></label>
+</div></details>
+<details><summary>Inheritance &amp; selection</summary>
+<div class="fields">
+<label>Mutation chance per allele (%)<input id="mut" type="number" min="0" max="100" step="any" required></label>
+<label>Draw from whole population (%)<input id="global" type="number" min="0" max="100" step="any" required></label>
+<label>Selection strength β<input id="beta" type="number" min="0" max="100" step="any" required></label>
+<label>Score scale<select id="mode"><option value="native">Original units</option><option value="rank">Use ranks</option></select></label>
+</div>
+<p class="subtle" id="chance"></p>
+</details>
+<details><summary>Eigenmorality</summary>
+<p id="diag" class="subtle"></p>
+<label>Iterations<select id="depth"><option>99</option><option>100</option><option>101</option><option>200</option></select></label>
+<label class="check"><input type="checkbox" id="guard">Give all candidates equal weight if the chosen moral score fails to settle down</label>
+</details>
+<div id="pending" hidden><div class="row"><button class="primary" type="submit" id="apply">Apply rules</button><button type="button" id="revert">Revert</button></div></div>
+</form>
+<section id="site" hidden>
+<div class="tiles" id="readout"></div>
+<h3 class="split" id="matchTitle">Replay a match</h3>
+<div id="replay"></div>
+<details><summary>Genes &amp; parents</summary><div id="lineage"></div></details>
+<button class="link" id="openEditor">Edit this site <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+</section>
+<section id="edit" hidden>
+<label>Intervention target<select id="scope"><option value="one">Selected site</option><option value="block">3 × 3 neighborhood</option><option value="scatter">Nine scattered sites</option><option value="all">Whole population</option></select></label>
+<p id="scopeNote" class="subtle"></p>
+<h3 class="split">Introduce a strategy</h3>
+<div class="row nowrap"><select id="strategy" aria-label="Strategy"></select><button id="plant" class="primary">Replace</button></div>
+<details><summary>Raise or lower alleles</summary>
+<div class="fields"><label>Decision<select id="locus"></select></label><label>Amount<input id="delta" type="number" min="0" max="1" step="any" value="0.1" required></label></div>
+<div class="row gap"><button id="lower">− Lower</button><button id="raise">+ Raise</button></div></details>
+<details><summary>Radiation</summary>
+<label>Chance to replace each allele (%)<input id="rad" type="number" min="0" max="100" step="any" required value="10"></label>
+<button id="irradiate" class="gap">Irradiate</button></details>
+<details id="genePanel"><summary>Edit the selected site’s genes</summary>
+<form id="geneForm"><div id="genes"></div>
+<div class="row"><button class="primary">Apply genes</button><button type="button" id="discard">Discard</button></div></form>
+</details>
+</section>
+</div></section>
+<section class="card" id="decisions"><details><summary>Decisions this generation<span id="decisionBranch"></span></summary>
+<p class="subtle"><b>Mean P(C)</b> averages over all creatures, even those that never faced the decision. <b>Used</b> counts how often it arose. <b>Played C</b> is the percentage of those occasions on which they cooperated.</p>
+<table><thead><tr><th>Decision</th><th>Mean P(C)</th><th>Used</th><th>Played C</th></tr></thead><tbody id="counts"></tbody></table></details></section>
+</div>
+<footer><span id="seedLabel"></span><span>No tracking or automatic saves</span><button id="code" class="link"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14l4-4m-5 1 4-5a4 4 0 0 1 6 6l-3 3M8 9l-4 4a4 4 0 1 0 6 6l4-4"/></svg>Share setup</button></footer>
+</main>
+<div id="message" class="toast" role="status" hidden></div>
+<dialog id="newDialog"><div class="dialoghead"><h2>New run</h2><button data-close aria-label="Close"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<form id="newForm" class="pad">
+<label>Starting point<select id="preset"></select></label>
+<div id="experiment"><p id="question"></p><details id="presetAnswer" hidden><summary>Answer</summary><p id="presetExplanation"></p></details></div>
+<div class="fields">
+<label>Grid<select id="side"></select></label><label>Seed<span class="row nowrap"><input type="number" min="0" max="4294967295" required id="seed" inputmode="numeric"><button aria-label="Random seed" id="shuffle" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h2c6 0 7 14 13 14h3m-3-3 3 3-3 3M3 19h2c2 0 3-2 5-5m4-5 2-3 5-1m-3-3 3 3-3 3"/></svg></button></span></label>
+<label>Founders<select id="start"></select></label>
+<label>Parent selection<select id="firstLaw"></select></label>
+</div>
+<div class="fields gap" id="bounds" hidden><label>Minimum allele<input type="number" min="0" max="1" required step="any" id="lo"></label><label>Maximum allele<input type="number" min="0" max="1" required step="any" id="hi"></label></div>
+<p id="startInfo" class="subtle"></p>
+<p class="subtle">Either button replaces this run and clears its checkpoint. <b>Restart original</b> uses the original seed, founders and rules.</p>
+<div class="row gap"><button type="submit" class="primary">Start new run</button><button id="same" type="button">Restart original</button></div>
+</form></dialog>
+<dialog id="savesDialog" aria-labelledby="savesTitle">
+<div class="dialoghead"><h2 id="savesTitle">Saves &amp; files</h2><button data-close aria-label="Close"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<div id="saveMain" class="pad">
+<div id="liveSave" class="spread"><b id="atGen"></b><span id="atSeed"></span></div>
+<form id="nameForm">
+<label>Save name (optional)<input type="text" id="saveName" maxlength="64" autocapitalize="sentences" autocomplete="off" spellcheck="false"></label>
+<div class="saveActions"><button id="saveLocal" class="primary" type="submit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l4 4v12H4Z M8 4v6h8V4 M8 20v-6h9v6"/></svg>Save locally</button><button type="button" id="exportFile"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Export JSON</button></div>
+<p class="subtle">Local saves stay in this browser. Save again to keep later changes.</p>
+</form>
+<div id="saveFeedback" role="status" aria-live="polite"></div>
+<div id="importRow" class="spread"><span>Open a saved file</span>
+<button type="button" id="browseFile"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg>Import JSON</button><input type="file" id="importFile" hidden accept=".json,application/json"></div>
+<div class="spread" id="libraryHead"><h3>In this browser</h3><button id="clearSaves" class="link" hidden>Delete all</button></div>
+<div id="saveList"></div>
+</div>
+<div class="pad" id="confirmPanel" hidden>
+<h3 id="saveQuestion"></h3>
+<p id="saveSubject"></p><p class="subtle" id="saveWarning"></p>
+<div class="row"><button id="confirmSave" class="primary"></button><button id="cancelSave">Cancel</button></div>
+</div>
+</dialog>
+
+<dialog id="timeDialog"><div class="dialoghead"><h2>Time &amp; checkpoints</h2><button data-close aria-label="Close"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<div class="pad">
+<div class="spread fileLink"><button id="openSaves"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l4 4v12H4Z M8 4v6h8V4 M8 20v-6h9v6"/></svg>Saves &amp; files</button><span>Keep a run after you close this tab.</span></div>
+<label for="back">Rewind the population and its rules</label>
+<input type="range" min="0" max="1" id="back">
+<div class="spread"><b id="when"></b><span id="earliest" class="tiny"></span></div>
+<div class="row gap"><button id="rewind">Rewind here</button><button id="backFork">Rewind &amp; fork</button></div>
+<h3 class="split">Checkpoint · This tab only</h3>
+<p id="savedLabel"></p>
+<div class="row"><button id="save" class="primary">Set checkpoint</button><button id="restore">Restore</button><button id="restoreFork">Restore &amp; fork</button></div>
+<p class="subtle">You lose the checkpoint if you start or load a run, reload the page or close this tab.</p>
+</div></dialog>
+<dialog id="codes"><div class="dialoghead"><h2>Share a setup</h2><button data-close aria-label="Close"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<div class="pad"><p>This code starts at generation zero with the selected population’s seed and current rules. To send this generation, use <b>Export JSON</b> under <b>Saves &amp; files</b>.</p>
+<label>Setup code or link<textarea id="shareText" rows="4" spellcheck="false"></textarea></label>
+<p class="subtle"><b>Start from code</b> replaces this run and clears its checkpoint.</p><p id="codeNote" role="status" class="subtle" hidden></p>
+<div class="row"><button id="copy">Copy</button><button class="primary" id="import">Start from code</button></div></div></dialog>
+<dialog id="guide" aria-labelledby="guideTitle"><div class="dialoghead"><h2 id="guideTitle">Cooperation Lab</h2><button data-close aria-label="Close"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+<article class="pad copy">
+<h3>One generation</h3>
+<p>By default each creature plays a hundred rounds of the Prisoner’s Dilemma and dies. The higher its average payoff, the more children it is apt to leave behind.</p>
+<p>For each of six decisions a child inherits one allele from each parent.</p>
+<p class="guideStart">Try <b>+10</b>. Tap a square to see what its present occupant has been up to.</p>
+
+<details id="dilemma"><summary>What is the Prisoner’s Dilemma?</summary>
+<p>Suppose you and I each write down C (cooperate) or D (defect) and compare notes.</p>
+<p>If we both cooperate we get three points apiece. If we both defect we get one apiece. If only one of us defects, the defector gets five points and the other gets nothing.</p>
+<p>Whatever you do, I do better to defect. Likewise for you. Between us we have contrived to get one point apiece when we might have had three.</p>
+</details>
+
+<details id="inhabitants"><summary>Who plays whom?</summary>
+<p>By default each creature plays twenty rounds with each of its four neighbors and twenty more with a randomly chosen opponent. Opposite edges of the board are identified. The creature in the upper left corner lives next door to the one in the upper right.</p>
+<p>You may draw your next-door neighbor. In that case you play twice, forgetting the first match entirely when you begin the second.</p>
+<p>At the end of the generation a new creature is born in each square.</p>
+</details>
+
+<details id="sixNumbers"><summary>What are the six decisions?</summary>
+<p>On the first turn I know whether we were paired as neighbors or at random. Thereafter I remember only what we did on the preceding turn. If I cooperated and you defected, I remember <b>CD</b>. You remember <b>DC</b>.</p>
+<p>My six numbers give the probability that I cooperate in each case. This is called a <em>memory-one</em> strategy.</p>
+<table class="strategies">
+<caption>Probability of cooperating</caption>
+<thead><tr><th scope="col">Strategy</th><th scope="col">Local</th><th scope="col">Random</th><th scope="col">CC</th><th scope="col">CD</th><th scope="col">DC</th><th scope="col">DD</th></tr></thead>
+<tbody>
+<tr><th scope="row">Always cooperate</th><td class="yes">1</td><td class="yes">1</td><td class="yes">1</td><td class="yes">1</td><td class="yes">1</td><td class="yes">1</td></tr>
+<tr><th scope="row">Always defect</th><td class="no">0</td><td class="no">0</td><td class="no">0</td><td class="no">0</td><td class="no">0</td><td class="no">0</td></tr>
+<tr><th scope="row">Tit for Tat</th><td class="yes">1</td><td class="yes">1</td><td class="yes">1</td><td class="no">0</td><td class="yes">1</td><td class="no">0</td></tr>
+<tr><th scope="row">Generous Tit for Tat</th><td class="yes">1</td><td class="yes">1</td><td class="yes">1</td><td>.33</td><td class="yes">1</td><td>.33</td></tr>
+<tr><th scope="row">Win-stay, lose-shift</th><td class="yes">1</td><td class="yes">1</td><td class="yes">1</td><td class="no">0</td><td class="no">0</td><td class="yes">1</td></tr>
+<tr><th scope="row">Oppose the opponent’s last move</th><td class="no">0</td><td class="no">0</td><td class="no">0</td><td class="yes">1</td><td class="no">0</td><td class="yes">1</td></tr>
+</tbody></table>
+<p>Tit for Tat cooperates on the first turn and thereafter does whatever you did last time. The generous variant occasionally forgives you.</p>
+<p>Suppose I either always cooperate or play Tit for Tat. We’ve both cooperated eighteen times in succession. You have two turns left. How can you tell which strategy I’m playing?</p>
+<details class="fine" id="lastTurns"><summary>Answer</summary>
+<p>Defect on the nineteenth turn. If I’m playing Tit for Tat, I’ll defect on the twentieth.</p>
+</details>
+<p>Choose <b>Six decisions</b> above the board. Read each square in three rows, two numbers to a row, in the order given in the table.</p>
+</details>
+
+<details id="children"><summary>What about the grandchildren?</summary>
+<p>Each creature has six pairs of <em>alleles</em>, one pair for each decision. For each pair independently, a child inherits one allele at random from each parent. By default each inherited allele has a 1% chance of being replaced by a number chosen uniformly between 0 and 1.</p>
+<p>Suppose one of the original cooperators and one of the original defectors have a child. Barring mutation, the child has a 0 and a 1 in each pair. If defection is recessive we take the larger number, so the child always cooperates. If cooperation is recessive we take the smaller. You can also take the mean.</p>
+<p>Now suppose two such children have a child of their own. With defection recessive and mutation turned off, what is the probability that this grandchild plays Tit for Tat?</p>
+<details class="fine" id="grandchild"><summary>Answer</summary>
+<p>The grandchild defects if both parents pass on a zero, and only then. This has probability ¼. For Tit for Tat it must happen after CD and after DD, and in none of the other four cases.</p>
+<p class="equation">(¼)² (¾)⁴ = 81/4096.</p>
+<p>Start with seed 12345 and change only the mutation chance to 0. Advance two generations. In row 5, column 6, look under <b>Genes &amp; parents</b>.</p>
+</details>
+<details class="fine"><summary>How are the parents chosen?</summary>
+<p>We draw two parents for each square. By default each draw is from the former occupant and its neighbors with probability 99%, and from the whole population with probability 1%. Either way the first parent is excluded from the second draw.</p>
+<p>A creature with score <i>s</i> has weight exp(β<i>s</i>). At β = 0 all eligible candidates in a draw are equally likely.</p>
+<p>The usual score is mean payoff per round. You can substitute a moral score or give everybody equal weight with <b>Neutral drift</b>. Under <b>Use ranks</b> the scores are replaced by evenly spaced ranks from −1 to 1. Tied creatures receive their average rank.</p>
+</details></details>
+
+<details id="reciprocity"><summary>What is reciprocity?</summary>
+<p>How much more likely am I to cooperate if you cooperated last time? Work this out once supposing I cooperated and once supposing I defected. Average the two answers, even if one of the two cases never arose.</p>
+<p>Writing <i>p</i><sub>CD</sub> for my probability of cooperating after CD, and similarly for the other three outcomes, we get</p>
+<div class="equation">[(<i>p</i><sub>CC</sub> − <i>p</i><sub>CD</sub>) + (<i>p</i><sub>DC</sub> − <i>p</i><sub>DD</sub>)] / 2.</div>
+<p>Tit for Tat scores 1. A creature that always cooperates scores 0, as does one that always defects.</p>
+</details>
+
+<details id="reading"><summary>How do I read the board?</summary>
+<p>The <b>Cooperation</b> map shows how often each creature cooperated this generation, from orange (never) to teal (always). A creature can have every intention of retaliating and never have occasion to do so. Compare this map with <b>After CD</b>.</p>
+<p>Tap a square to pause. A dot marks the opponent. Choose a match and step through it to compare what each player was likely to do with what it did. Under <b>Genes &amp; parents</b> an asterisk marks a mutation.</p>
+<p><b>History</b> initially shows a ten-generation moving average. Choose <b>Raw</b> to see individual generations. Dotted vertical lines mark changes you made.</p>
+<details class="fine"><summary>What exactly are we averaging?</summary>
+<p>We compute each creature’s cooperation rate, mean payoff per round and reciprocity, then average each of these over the population. Even with hard edges, a corner counts as much as an interior square.</p>
+<p><b>Allele gap</b> is the average of the six absolute differences between paired alleles.</p>
+</details></details>
+
+<details id="morals"><summary>Who are the righteous?</summary>
+<figure class="moralQuote">
+<blockquote cite="https://scottaaronson.blog/?p=1820"><p>“Is there a duty not to cooperate with bad people, or merely the lack of a duty to cooperate with them?”</p></blockquote>
+<figcaption><p>Scott Aaronson, <cite><a href="https://scottaaronson.blog/?p=1820" target="_blank" rel="noopener noreferrer">Eigenmorality</a></cite></p></figcaption>
+</figure>
+<p>Perhaps the credit I deserve for cooperating with you depends on your virtue. To ascertain your virtue we shall have to inquire, among other things, into mine.</p>
+<p>Give everybody a score of 1. Go back over the matches. For each round in which I cooperated with you, credit me with your score. If I defected, <b>Eigenjesus</b> gives me zero and <b>Eigenmoses</b> gives me the negative of your score.</p>
+<p>My new score is my average credit per round. Recalculate everybody’s score simultaneously and repeat, using the same matches.</p>
+<p>Both scores are computed in every generation. You can choose either under <b>Parent selection</b>.</p>
+<details class="fine" id="eigenvector"><summary>Where does the eigenvector come in?</summary>
+<p>Let <i>A</i><sub>ij</sub> be the number of times <i>i</i> cooperated with <i>j</i>, divided by the total number of rounds <i>i</i> played with <em>anyone</em>. For Eigenmoses use cooperations minus defections in the numerator.</p>
+<p>Start with the all-ones vector. At each step multiply by <i>A</i> and divide the result by its largest absolute entry, provided this is nonzero. A fixed point is an eigenvector.</p>
+<p>Suppose everybody always defects. For Eigenjesus the matrix is zero. For Eigenmoses every row sums to −1. The very vector we started with is an eigenvector, yet every step changes its sign.</p>
+<p>We have adapted the two measures devised by Aaronson and Tyler Singer-Clark. See <a href="https://www.scottaaronson.com/morality.pdf" target="_blank" rel="noopener noreferrer">§§3.3–3.4 of Singer-Clark’s paper (PDF)</a>.</p>
+</details>
+<details class="fine" id="eigenlabels"><summary>Do the scores settle down?</summary>
+<p>By default we take 100 steps. Then we try one more. If no entry changes by more than 0.001, the display reads <b>Steady</b>. If the result is within that tolerance of the negative of the previous vector, it reads <b>Reverses</b>. Otherwise it reads <b>Moving</b>.</p>
+<p>If a step gives essentially the zero vector (<b>Zero</b>) or the final entries very nearly cancel (<b>Cancels</b>), everybody ties. Under <b>Eigenmorality</b> you can also give everybody equal weight whenever the chosen score fails to settle down.</p>
+<p>Ordinarily the map shows scores with positive sum and largest absolute entry 1. Selection uses these scores or their ranks. <b>Inspect</b> rescales each set of moral scores to have mean 1. For <b>Zero</b> and <b>Cancels</b> the map shows zeros and <b>Inspect</b> shows ones.</p>
+</details></details>
+
+<details id="intervention"><summary>Playing God</summary>
+<p>Fifty generations after you subject a population to a dose of gamma radiation, you find it in a deplorable condition. Was the radiation to blame?</p>
+<p>Press <b>Fork</b> before you do it. Leave A alone. In B, choose <b>Intervene</b>, select <b>Whole population</b> and open <b>Radiation</b>. Press <b>Irradiate</b>. Each allele gets one chance of being replaced.</p>
+<p>Which population cooperates more after fifty generations? After a hundred?</p>
+<p>Left to themselves the two populations would agree exactly. They use the same random draws. Changing the pairings or the length of a match can change which moves use which draws.</p>
+<p>You can also replace a single creature, its neighborhood or nine scattered creatures. <b>Keep A</b> or <b>Keep B</b> discards the other population. <b>Undo</b> brings it back.</p>
+</details>
+
+<details id="keeping"><summary>How do I get back here?</summary>
+<p>Open <b>Saves &amp; files</b>. Use <b>Save locally</b> and <b>Load</b> in this browser. To take a run elsewhere, use <b>Export JSON</b> here and <b>Import JSON</b> there.</p>
+<p>Either way you keep both branches of a fork and up to 2,000 generations of measurements. You can’t rewind past the generation you loaded.</p>
+<p>Under <b>Time</b> you can rewind or set a temporary checkpoint. <b>Undo</b> takes you back to just before your last change. Press it again to return.</p>
+<p><b>Share setup</b> starts at generation zero with the selected population’s seed and current rules. <b>CSV</b> gives you the measurements.</p>
+</details>
+</article></dialog>
+<script type="application/json" id="presets">[{"name": "Current rules", "current": true, "question": "Start over with the selected population’s rules."}, {"name": "The state of nature", "question": "Set the mutation chance to zero. Does reciprocity still evolve?"}, {"name": "Two nations", "question": "In one country everybody cooperates. In the other everybody defects. What becomes of the border?", "rules": {"start": "split", "wrap": false, "opp": "local"}}, {"name": "The stranger", "question": "We’ll play twenty rounds either way. Why should it matter whether we were paired as neighbors or at random? Compare Local opening and Random opening.", "rules": {"start": "expressed"}}, {"name": "The snowdrift", "question": "I’d rather you shoveled. But I’d rather shovel than spend the night here. Do we take turns?", "rules": {"pay": [3, 1, 5, 0]}}, {"name": "The hidden gene", "question": "Fork. Make cooperation recessive in B. How much difference does it make before anybody has had a child?", "rules": {"start": "uniform"}}, {"name": "The moral law", "question": "Fork. In B select for Payoff. In A let the righteous inherit the earth for twenty generations, then switch to Payoff. Which population cooperates more at generation 70?", "law": 1}, {"name": "The invasion", "question": "Nine habitual defectors settle in B. A hundred generations later, which population cooperates more?", "law": 2, "invasion": true}, {"name": "The lesser of two numbers", "question": "Draw two numbers independently and uniformly between 0 and 1. The smaller is my probability of cooperating on the first turn. Before the draw, what are my chances?", "rules": {"start": "uniform", "rounds": 10, "express": "min"}, "answer": "Draw a third number the same way. I cooperate if it is the least of the three. By symmetry my chance is ⅓."}]</script>
+<script src="cooperation_lab_engine.js"></script>
+</body></html>
