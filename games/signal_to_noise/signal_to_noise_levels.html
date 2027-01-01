@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e7">
+<title>Signal to Noise</title>
+<meta name="description" content="This game is a lot like Mastermind, but you can't completely trust your instruments.">
+<script defer src="signal_to_noise_engine.js"></script>
+</head>
+<body>
+<main id="start"><h1>Signal to Noise</h1>
+<p>Opening the puzzle…</p>
+<noscript><p>Turn on JavaScript to play.</p></noscript></main>
+<!--
+  EDITING THE TEXT
+  Open this page on a computer and use Scores & settings > Edit text.
+  On a hosted copy, replace the address fragment with #edit-text to open the same editor.
+  Only your local copy changes. Download the web page and the phone copy to keep your edits.
+  The two web files belong together. Link the Games tab to signal_to_noise_levels.html.
+  After changing the wording, only the levels page needs to be replaced.
+
+  To edit by hand, search below for "copy" or the name of a puzzle.
+  The first screen uses the first level’s intro. The shared intro appears in How to play.
+  Each level has a name, intro, optional review question and note. These are JSON strings.
+  Keep quotes and commas intact. Use curly quotation marks within the prose, or escape
+  straight double quotes with a backslash. Save as UTF-8. Use plain text throughout.
+
+  ADDING PUZZLES
+  This is the entry page and the entire campaign. Keep signal_to_noise_engine.js in the same directory.
+  No build step. Copy one object below and give it a unique, permanent lowercase id.
+  The order of chapters and levels here is the order of play. Separate objects with commas.
+  Leave out alias for new levels. Keep an id when changing only prose or order. The id edit-text is reserved.
+  For changed rules use a new id and leave the old entry available for old replay codes.
+
+  Minimal example to paste into a levels array
+  {"id":"twins","name":"Twins","targets":["1122","2211"],"credits":1,
+   "tools":[[1,90],null,null],"intro":"Which digit comes first?",
+   "question":"How many matches?","note":"Scout 1112 gives three or one."}
+
+  targets can be a list, "all", "shuffle" (1234), or "edit" (one digit of 1234).
+  weights are optional positive integer percentages in target order that sum to 100.
+  tools lists Scout, Survey and Focus in order. Each is [cost, accuracyPercent] or null.
+  flat pays 100 per hit. discriminate rules out constant tests. plausible restricts lies.
+  drift is "fresh" or "fixed" with Scout at 20%. batch requires two Scouts at once.
+  reports gives [toolIndex, probeString, exact, misplaced] for a no-credit decision.
+  boost gives the calibrated Scout and Survey accuracies. lesson adds the first example.
+  intro, question and note are plain text. Questions and notes only appear after a guess.
+  The optional review field adds plain text to the relevant review after a guess.
+  Use \n\n for paragraph breaks and {reading} for a Scout dial reading in A loose dial.
+  Extra optimal-opening reviews appear only for rulesets matching verified calculations.
+  Optional gamesUrl links to a sibling Games index. Leave blank for standalone use.
+-->
+<script type="application/json" id="campaign">
+{
+  "gamesUrl": "",
+  "copy": {
+    "intro": "Which four digits were sent? Unless starting probabilities are shown, all possibilities are equally likely.",
+    "lesson": "",
+    "ending": "",
+    "mix": "The instruments, prices and rules can change from round to round.",
+    "openAll": "All 1,296 numbers are equally likely.",
+    "openOdds": "Starting probabilities",
+    "openShuffle": "The digits of {number}, in some order.",
+    "openEdit": "You transcribed the transmission as {number}, but you got one digit wrong.",
+    "openSealed": "If you use Scout, choose both probes before you see either reading.",
+    "noisePlausible": "A wrong reading always fits at least one of the original possibilities.",
+    "noiseFixed": "Scout adds the same random shift to every exact count, wrapping from 4 to 0.",
+    "noiseFresh": "Scout adds an independent random shift to each exact count, wrapping from 4 to 0.",
+    "openFlat": "There is no bonus for unused credits.",
+    "listHelp": "Separate 2 to 6 numbers with spaces or commas. For a 60–40 split, write 1112@60 1113@40.",
+    "listSize": "Enter 2 to 6 numbers.",
+    "listDigits": "Use four digits from 1 to 6 for each number.",
+    "listRepeat": "List each number just once.",
+    "listPercent": "Use whole percentages from 1 to 99 that add up to 100, as in 1112@60 1113@40.",
+    "noiseOrdinary": "A wrong reading needn’t fit any of the original possibilities.",
+    "calibrate": "Add 20 percentage points to its accuracy, up to 100%.",
+    "noShiftCalibration": "Calibration is unavailable with a shifted dial.",
+    "noPerfectCalibration": "For calibration, Scout and Survey must both be less than 100% accurate.",
+    "creditRange": "Enter a whole number from 1 to 999.",
+    "minProbe": "The cheapest probe costs {minimum} credits.",
+    "minCalibrate": "Budget at least {minimum} credits so you can use whichever instrument you calibrate.",
+    "priceRange": "Prices must be whole numbers from 1 to 99.",
+    "accuracyRange": "Accuracy must be a whole percentage from 1 to 100.",
+    "example": "",
+    "exact": "Cross off the first 1 in each row.",
+    "misplaced": "Pair the 2s and one more pair of 1s. There is no third 1 in the transmission.",
+    "probeGuide": "Enter four digits from 1 to 6. Repeats are allowed. Your probe needn’t be a possible answer.",
+    "chanceGuide": "The percentage is the chance that the entire reading is correct.",
+    "oddsGuide": "If no starting probabilities are shown, take them all to be equal.",
+    "bits": "If the remaining possibilities have probabilities p₁, …, pₙ, the entropy in bits is H = −∑ pᵢ log₂ pᵢ.",
+    "reminder": "Probes cost credits. Your one guess is free.",
+    "buy": "Choose an instrument and tap Probe to buy a reading.",
+    "counts": "Scout counts digits in the right place (exact). Survey and Focus also count the right digits in the wrong place (misplaced).\n\nCount exact matches first. Each occurrence of a digit in either number counts at most once.",
+    "guess": "Your one guess is free. Choose a possible answer and confirm.",
+    "tools": "For a free hint, open Analysis. Tap the bookmark to replay a round from the beginning. To save your scores and unfinished rounds, choose Remember on this device under Scores & settings.",
+    "exampleReport": "",
+    "exampleFinish": "",
+    "ordinary": "Errors are independent. If an instrument errs, it is equally likely to give any other reading that would be correct for at least one of the 1,296 numbers.",
+    "plausible": "Errors are independent. If an instrument errs, it is equally likely to give any other reading that would be correct for at least one of the original possibilities.",
+    "dial": "Scout adds a random shift to the exact count, wrapping from 4 to 0.",
+    "dialExample": "For example, a count of 3 and a shift of 4 give a reading of 2.",
+    "fixed": "The five shifts are equally likely. The same shift applies to every Scout reading this round.",
+    "fresh": "Each reading gets an independent shift of 0, 1, 2, 3 or 4, all equally likely.",
+    "witness": "Two readings are on file. Which number was sent?",
+    "sealed": "Choose an instrument. For Focus, tap Probe. For Scout, tap Set first, enter your second probe, then tap Send both.",
+    "upgrade": "Choose the instrument you want to improve. You may change your mind until your first reading.",
+    "finite": "A hit earns 100 points plus the percentage of credits left, rounded to the nearest point.",
+    "flat": "A hit earns 100 points.",
+    "infinite": "A hit earns 2400 ÷ (12 + credits spent) points.",
+    "free": "All 1,296 four-digit numbers using digits 1 through 6 are equally likely. Repeats are allowed.",
+    "gain": "Expected information is the average decrease in entropy, allowing for errors. Tap an instrument to select it without buying a reading.",
+    "bayes": "For each possible transmission, multiply its starting probability by the probability of the observed sequence of readings given that transmission. Divide each product by the sum of the products.",
+    "dialMath": "With a fixed shift, the same shift must account for every Scout reading. With independent shifts, each Scout reading is equally likely for every transmission.",
+    "guessTitle": "Review my guess",
+    "witnessDraw": "The readings stay fixed. Each new draw uses these probabilities.",
+    "dealTitle": "Review my last purchase",
+    "dealBefore": "Guess just before",
+    "dealAfter": "Guess just after",
+    "dealNote": "Both rows assume you guess the likeliest number. The second averages over all possible readings.",
+    "pairNote": "Both rows assume you guess the likeliest number. The second averages over all possible pairs of readings.",
+    "openTitle": "Review my opening",
+    "openNote": "After each reading, assume you make the best move available, whether a guess or another probe.",
+    "planTitle": "Review my plan",
+    "planNote": "Assume you guess the likeliest number given the readings.",
+    "calibrationTitle": "Review my calibration",
+    "calibrationNote": "Assume optimal play after calibration.",
+    "dialTitle": "Review the dial",
+    "noDial": "Whatever the exact count, all five readings are equally likely."
+  },
+  "chapters": [
+    { "name": "First readings", "levels": [
+      {
+        "id": "last",
+        "alias": "01A",
+        "name": "The last digit",
+        "targets": ["1112","1113","1114","1115"],
+        "credits": 2,
+        "tools": [[1,90],[1,75],[2,100]],
+        "lesson": true,
+        "intro": "You've picked up a transmission, and you know it is one of the four possibilities below. You can learn more for a credit or two, but our instruments are not entirely reliable.",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "two",
+        "alias": "01B",
+        "name": "Where is the 2?",
+        "targets": ["2111","1211","1121","1112"],
+        "credits": 2,
+        "tools": [[1,90],[1,75],[2,100]],
+        "intro": "",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "shuffle",
+        "alias": "02A",
+        "name": "A shuffle",
+        "targets": "shuffle",
+        "credits": 4,
+        "tools": [[1,80],[2,90],[4,100]],
+        "intro": "The digits are 1, 2, 3 and 4, in some order. Possibly that one.",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "edit",
+        "alias": "02B",
+        "name": "A slip of the pen",
+        "targets": "edit",
+        "credits": 4,
+        "tools": [[1,80],[2,90],[4,100]],
+        "intro": "You transcribed the transmission as 1234, but you got one digit wrong.",
+        "question": "",
+        "note": ""
+      }
+    ] },
+    { "name": "Good questions", "levels": [
+      {
+        "id": "four",
+        "alias": "06A",
+        "name": "Four of a kind",
+        "targets": ["1111","2222","3333","4444","5555"],
+        "credits": 2,
+        "tools": [[1,90],[2,90],null],
+        "intro": "",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "mixed",
+        "alias": "07A",
+        "name": "Two of each",
+        "targets": ["1122","1212","1221","2112","2121","2211"],
+        "credits": 2,
+        "tools": [[1,72],null,[2,100]],
+        "intro": "",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "steps",
+        "alias": "06B",
+        "name": "Five steps",
+        "targets": ["1111","1112","1122","1222","2222"],
+        "credits": 2,
+        "tools": [[1,90],[2,90],null],
+        "intro": "",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "blocks",
+        "alias": "07B",
+        "name": "Keep together",
+        "targets": ["1122","1133","2211","2233","3311","3322"],
+        "credits": 2,
+        "tools": [[1,72],null,[2,100]],
+        "intro": "",
+        "question": "",
+        "note": ""
+      }
+    ] },
+    { "name": "What is it worth?", "levels": [
+      {
+        "id": "open",
+        "alias": "03A",
+        "name": "Anything goes",
+        "targets": "all",
+        "credits": 10,
+        "tools": [[1,90],[2,85],[4,100]],
+        "intro": "All 1,296 numbers are equally likely.",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "eight",
+        "alias": "04A",
+        "name": "Eight credits",
+        "targets": "all",
+        "credits": 8,
+        "tools": [[1,80],[2,80],[3,100]],
+        "intro": "All 1,296 numbers are equally likely.",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "almost",
+        "alias": "03B",
+        "name": "Almost certain",
+        "targets": "all",
+        "credits": 10,
+        "tools": [[1,80],[2,90],[4,98]],
+        "intro": "All 1,296 numbers are equally likely.",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "twelve",
+        "alias": "04B",
+        "name": "Twelve credits",
+        "targets": "all",
+        "credits": 12,
+        "tools": [[1,80],[2,80],[3,100]],
+        "intro": "All 1,296 numbers are equally likely.",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "hit",
+        "alias": "05B",
+        "name": "All or nothing",
+        "targets": "all",
+        "credits": 12,
+        "tools": [[1,80],[2,80],[3,100]],
+        "flat": true,
+        "intro": "All 1,296 numbers are equally likely. There is no bonus for unused credits.",
+        "question": "",
+        "note": ""
+      }
+    ] },
+    { "name": "Odds and ends", "levels": [
+      {
+        "id": "bargain",
+        "alias": "08A",
+        "name": "A bargain",
+        "targets": ["1112","1121","1211","2111"],
+        "credits": 3,
+        "tools": [[1,75],[1,90],[3,100]],
+        "intro": "",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "double",
+        "alias": "08B",
+        "name": "The price doubles",
+        "targets": ["1112","1121","1211","2111"],
+        "credits": 3,
+        "tools": [[1,75],[2,90],[3,100]],
+        "intro": "",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "favorite",
+        "alias": "09A",
+        "name": "The favorite",
+        "targets": ["1112","1113","1114","1121","1211","2111"],
+        "credits": 2,
+        "tools": [[1,75],null,[2,100]],
+        "weights": [55,21,21,1,1,1],
+        "intro": "Starting probabilities",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "odds",
+        "alias": "09B",
+        "name": "Still the favorite",
+        "targets": ["1112","1113","1114","1121","1211","2111"],
+        "credits": 2,
+        "tools": [[1,75],null,[2,100]],
+        "weights": [55,1,1,21,21,1],
+        "intro": "Starting probabilities",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "lies",
+        "alias": "10A",
+        "name": "An impossible reading",
+        "targets": ["1112","1113","1114","1115"],
+        "credits": 3,
+        "tools": [[1,80],[1,70],[2,100]],
+        "discriminate": true,
+        "intro": "A wrong reading needn’t fit any of these four numbers.",
+        "question": "",
+        "note": ""
+      },
+      {
+        "id": "plausible",
+        "alias": "10B",
+        "name": "A plausible reading",
+        "targets": ["1112","1113","1114","1115"],
+        "credits": 3,
+        "tools": [[1,80],[1,70],[2,100]],
+        "discriminate": true,
+        "plausible": true,
+        "intro": "A wrong reading always fits at least one of the four original numbers.",
+        "question": "",
+        "note": ""
+      }
+    ] },
+    { "name": "Unreliable witnesses", "levels": [
+      {
+        "id": "testimony",
+        "alias": "13A",
+        "name": "Two witnesses",
+        "targets": ["1111","2233","3333","4444"],
+        "credits": 0,
+        "tools": [[1,85],[2,75],null],
+        "flat": true,
+        "reports": [[0,"1111",4,0],[1,"2222",2,0]],
+        "intro": "Before either reading, all four numbers were equally likely.",
+        "question": "",
+        "note": "",
+        "review": "Each probe has four possible wrong readings. For each transmission, the probability of these two readings is given below.\n\n1111   0.85 × (0.25 ÷ 4)\n2233   (0.15 ÷ 4) × 0.75\n3333   (0.15 ÷ 4) × (0.25 ÷ 4)\n4444   (0.15 ÷ 4) × (0.25 ÷ 4)\n\nAll four transmissions were equally likely to begin with, so their relative weights are 68, 36, 3 and 3."
+      },
+      {
+        "id": "cross",
+        "alias": "13B",
+        "name": "One small change",
+        "targets": ["1111","2233","3333","4444"],
+        "credits": 0,
+        "tools": [[1,85],[2,75],null],
+        "flat": true,
+        "reports": [[0,"1111",4,0],[1,"2256",2,0]],
+        "intro": "Before either reading, all four numbers were equally likely.",
+        "question": "",
+        "note": "",
+        "review": "Survey is wrong one time in four. With 2222 there are four possible wrong readings. With 2256 there are thirteen.\n\nIf the transmission is 1111, the probability of this reading is 1 in 16 with 2222 and 1 in 52 with 2256. If the transmission is 2233, the probability is 3 in 4 with either probe."
+      },
+      {
+        "id": "live",
+        "alias": "11A",
+        "name": "One at a time",
+        "targets": ["1111","1112","1113","1121","1122","1123","1131","1132","1133"],
+        "credits": 2,
+        "tools": [[1,95],null,[2,100]],
+        "flat": true,
+        "intro": "The transmission begins with 11. Each of the last two digits is 1, 2 or 3.",
+        "question": "",
+        "note": "",
+        "review": "Suppose Scout reports two exact matches for 1111. Four numbers fit this reading. A second probe of 1122 separates them into three groups, while 1112 separates them into two.\n\nIf Scout reports three exact matches instead, the reverse is true."
+      },
+      {
+        "id": "sealed",
+        "alias": "11B",
+        "name": "Both at once",
+        "targets": ["1111","1112","1113","1121","1122","1123","1131","1132","1133"],
+        "credits": 2,
+        "tools": [[1,95],null,[2,100]],
+        "flat": true,
+        "batch": true,
+        "intro": "The transmission begins with 11. Each of the last two digits is 1, 2 or 3. If you use Scout, choose both probes before you see either reading.",
+        "question": "",
+        "note": "",
+        "review": "Even a perfectly reliable Scout could distinguish at most six groups with two probes chosen in advance. Focus 1212 distinguishes six groups without risk of error."
+      },
+      {
+        "id": "loose",
+        "alias": "12A",
+        "name": "A loose dial",
+        "targets": ["1111","1112","1122","1222","2222"],
+        "credits": 3,
+        "tools": [[1,20],[2,85],[3,100]],
+        "drift": "fresh",
+        "intro": "Scout adds a random shift to the exact count, wrapping from 4 to 0. Each reading gets an independent shift of 0, 1, 2, 3 or 4, all equally likely.",
+        "question": "",
+        "note": "",
+        "review": "Whatever the exact count, exactly one of the five possible shifts gives a reading of {reading}. Every transmission therefore has the same probability of producing that reading."
+      },
+      {
+        "id": "stuck",
+        "alias": "12B",
+        "name": "A stuck dial",
+        "targets": ["1111","1112","1122","1222","2222"],
+        "credits": 3,
+        "tools": [[1,20],[2,85],[3,100]],
+        "drift": "fixed",
+        "intro": "Scout adds a random shift to the exact count, wrapping from 4 to 0. The five shifts are equally likely. The same shift applies to every Scout reading this round.",
+        "question": "",
+        "note": "",
+        "review": "None of the five numbers contains a 6, so Scout’s reading for 6666 gives the shift. Subtract it from the reading for 1111, adding 5 if necessary. The result is the number of 1s in the transmission."
+      }
+    ] },
+    { "name": "Second thoughts", "levels": [
+      {
+        "id": "caliper",
+        "alias": "14A",
+        "name": "The last digit, revisited",
+        "targets": ["1112","1113","1114","1115"],
+        "credits": 2,
+        "tools": [[1,80],[1,65],[2,100]],
+        "boost": [100,85],
+        "intro": "",
+        "question": "",
+        "note": "",
+        "review": "Even a perfect Scout can test only one possible last digit at a time. A correct reading from Survey 1123 distinguishes 2 from 3 and both from the other two possibilities. Of the thirteen possible wrong readings, eleven fit none of the four numbers."
+      },
+      {
+        "id": "position",
+        "alias": "14B",
+        "name": "The wandering 2",
+        "targets": ["1112","1121","1211","2111"],
+        "credits": 2,
+        "tools": [[1,80],[1,65],[2,100]],
+        "boost": [100,85],
+        "intro": "",
+        "question": "",
+        "note": "",
+        "review": "With 1123, the exact and misplaced counts must add to three. A perfect Scout therefore gives you both counts.\n\nThree exact matches identify 1121, two identify 1112, and one leaves 1211 and 2111."
+      },
+      {
+        "id": "return",
+        "alias": "05A",
+        "name": "Once more, with change",
+        "targets": "all",
+        "credits": 12,
+        "tools": [[1,80],[2,80],[3,100]],
+        "intro": "All 1,296 numbers are equally likely.",
+        "question": "",
+        "note": ""
+      }
+    ] }
+  ]
+}
+</script>
+</body>
+</html>

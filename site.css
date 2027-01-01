@@ -196,7 +196,7 @@ ul.menu li a:hover {
 }
 
 body.light {
-  background: #f5f5f5 url(images/background-light.jpg) top center no-repeat;
+  background: #f5f5f5;
   color: #555;
 }
 
@@ -245,7 +245,7 @@ body.light .slogan {
 }
 
 body.light #footer {
-  background: #f5f5f5 url(images/insidebg-light.jpg) top center no-repeat;
+  background: #f5f5f5;
 }
 
 body.light #footer .col {
@@ -526,4 +526,72 @@ a.fn-back {
   height: auto;
   object-fit: contain;
   object-position: center;
+}
+
+/* Games */
+.games-page .games-list {
+  margin: 0;
+  list-style: none;
+}
+.games-page .games-list li {
+  margin: 0 0 1em;
+}
+.games-page .games-list a {
+  font-weight: bold;
+}
+.games-page .games-list a:not([href]) {
+  color: #444;
+  text-decoration: none;
+}
+.games-page .games-list span::before {
+  content: "— ";
+}
+.games-page .availability {
+  font-style: italic;
+}
+body.freestyle01.games-page ul.menu a[aria-current] {
+  border-color: #3288a8;
+}
+@media (max-width: 959px) {
+  body.freestyle01.games-page #layout {
+    margin: 12px auto 0;
+    width: min(94%, 780px);
+  }
+  .games-page .row, .games-page .col {
+    margin-inline: 0;
+    width: 100%;
+    display: block;
+    float: none;
+  }
+  .games-page header.row {
+    margin-top: 0;
+  }
+  body.freestyle01.games-page h1 {
+    font-size: 2em;
+    line-height: 1.25;
+  }
+  body.freestyle01.games-page p.slogan {
+    text-align: left;
+    font-size: 1.1em;
+  }
+  body.freestyle01.games-page ul.menu {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+  body.freestyle01.games-page ul.menu li {
+    font-size: 1em;
+    padding: 0;
+  }
+  body.freestyle01.games-page ul.menu li a {
+    padding: 10px 2px;
+    text-align: center;
+    border-left-width: 3px;
+  }
+  .games-page .games-list span {
+    display: block;
+  }
+  .games-page .games-list span::before {
+    content: none;
+  }
 }
