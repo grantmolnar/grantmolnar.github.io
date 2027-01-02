@@ -72,8 +72,8 @@
 					</p>
 				</div>
 
-				<h2 class="poetry-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="echo-acrostics">Echo Acrostics</h2>
-				<div id="echo-acrostics" style="display:none;">
+				<details id="echo-acrostics">
+					<summary class="poetry-toggle"><h2>Echo Acrostics</h2></summary>
 					<div class="poem">
 						<!--I coined the term "echo acrostic" to describe an acrostic with the same number of syllables to each line that there are lines in the poem, written with iambic meter and an ABABAB... rhyming scheme.-->
 
@@ -130,10 +130,10 @@
 					</div>
 					<br><br>
 
-				</div>
+				</details>
 
-				<h2 class="poetry-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="haiku">Haiku</h2>
-				<div id="haiku" style="display:none;">
+				<details id="haiku">
+					<summary class="poetry-toggle"><h2>Haiku</h2></summary>
 					<div class="poem">
 						<!--2025/04/02-->
 						The sky turns bloody<br>
@@ -183,10 +183,10 @@
 					<br><br>
 
 
-				</div>
+				</details>
 
-				<h2 class="poetry-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="limericks">Limericks</h2>
-				<div id="limericks" style="display:none;">
+				<details id="limericks">
+					<summary class="poetry-toggle"><h2>Limericks</h2></summary>
 					<div class="poem">
 						<b class="poem-title">Dipterological Trivia</b><br><!--2025/03/31-->
 						The fly is a curious creature<br>
@@ -218,10 +218,10 @@
 					</div>
 					<br><br>-->
 
-				</div>
+				</details>
 
-				<h2 class="poetry-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="sonnets">Sonnets</h2>
-				<div id="sonnets" style="display:none;">
+				<details id="sonnets">
+					<summary class="poetry-toggle"><h2>Sonnets</h2></summary>
 					<div class="poem">
 						<b class="poem-title">A Doctorate Distilled</b><br>
 						My thesis seeks to count elliptic curves<br>
@@ -402,10 +402,10 @@
 				</div>
 				<br><br>-->
 
-				</div>
+				</details>
 
-				<h2 class="poetry-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="free-verse">Free Verse</h2>
-				<div id="free-verse" style="display:none;">
+				<details id="free-verse">
+					<summary class="poetry-toggle"><h2>Free Verse</h2></summary>
 					<div class="poem">
 						<b class="poem-title">Friendship</b><br>
 						A friendship is&mdash;<br>
@@ -444,10 +444,10 @@
 					<br><br>
 
 
-				</div>
+				</details>
 
-				<h2 class="poetry-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="miscellaneous">Miscellaneous</h2>
-				<div id="miscellaneous" style="display:none;">
+				<details id="miscellaneous">
+					<summary class="poetry-toggle"><h2>Miscellaneous</h2></summary>
 					<!--<div class="poem">
 							<b class="poem-title">Mara's Psalm</b><br>
 							A psalm by Mara, Galtrin's twin sister, written the evening after he left the Tivan Monastery on a pilgrimage out into the world.
@@ -511,7 +511,7 @@
 					</div>
 					<br><br>
 
-				</div>
+				</details>
 
 			</main>
 		</div>
@@ -519,7 +519,7 @@
 		<!-- Footer -->
 		<footer id="footer" class="row">
 			<div class="col c12 aligncenter">
-				<h3>&copy; 2025 Grant Molnar</h3>
+				<h3>&copy; 2027 Grant Molnar</h3>
 				<p>
 					<a href="https://andreasviklund.com/templates/origo/">Template design</a>
 					inspired by <a href="https://andreasviklund.com/">Andreas Viklund</a>
@@ -528,28 +528,6 @@
 		</footer>
 
 	</div>
-
-	<script>
-		document.querySelectorAll('.poetry-toggle').forEach((heading) => {
-			const target = document.getElementById(heading.getAttribute('aria-controls'));
-
-			function toggleSection() {
-				if (!target) return;
-
-				const willExpand = target.style.display === 'none';
-				target.style.display = willExpand ? 'block' : 'none';
-				heading.setAttribute('aria-expanded', String(willExpand));
-			}
-
-			heading.addEventListener('click', toggleSection);
-			heading.addEventListener('keydown', (event) => {
-				if (event.key === 'Enter' || event.key === ' ') {
-					event.preventDefault();
-					toggleSection();
-				}
-			});
-		});
-	</script>
 </body>
 
 </html>
