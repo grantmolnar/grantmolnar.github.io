@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Quarter Turns</title>
+<meta name="theme-color" content="#f9f6ed">
+<style>
+/* Page, type and shared controls */
+*{box-sizing:border-box}
+body{margin:0;color:#143936;background:#f9f6ed;font:1rem/1.45 system-ui,sans-serif;--teal:#05675a;--line:#cbd3c8;--ink:#153c39;--muted:#476460;--paper:#fffef8;--wash:#e6ede3}
+main{
+  max-width:575px;
+  margin:auto;
+  --gutter:clamp(11px,3.5vw,19px);
+  padding:12px max(var(--gutter),env(safe-area-inset-right))
+          calc(26px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left));
+  container:game / inline-size;
+}
+main,dialog{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#starting{margin:8vh auto;max-width:495px;padding:24px;overflow-wrap:anywhere}
+h1,h2,h3{font:normal 1.75rem/1.1 Georgia,serif;letter-spacing:-.7px;margin:0}
+h1{font-size:clamp(1.5rem,6.3vw,2rem)}
+h2{font-size:1.875rem;margin:8px 0 12px}
+h3{font-size:1.4375rem;margin:20px 0 8px}
+button,select,input{font:650 0.875rem system-ui;color:inherit;cursor:pointer;min-height:43px;border-radius:9px;border:1px solid var(--line);background:var(--paper);padding:6px 11px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.4;cursor:default}
+button:active:not(:disabled){transform:translateY(1px)}
+button[aria-pressed=true],.accent{background:var(--teal);color:white;border-color:transparent}
+:focus-visible{outline:3px solid #bd6e15;outline-offset:2px}
+small{font:700 0.6875rem/1.4 ui-monospace,monospace;letter-spacing:1.2px;color:var(--teal);text-transform:uppercase}
+summary{cursor:pointer;color:var(--teal);font-size:0.9375rem;font-weight:650;padding:10px 0}
+details{border-top:1px solid var(--line)}
+p{margin:8px 0 12px}
+table{width:100%;border-collapse:collapse;margin:12px 0 9px;font-size:0.875rem;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--line);text-align:right;padding:7px 3px}
+td:first-child,th:first-child{text-align:left}
+th{font-size:0.75rem;color:var(--muted)}
+header,.row,.tools,.choice,.toolbar,.key{display:flex;align-items:center;gap:6px}
+header,.row,.toolbar{justify-content:space-between}
+header,#info,.toolbar,.key,.choice,#packFacts,footer,.row.small,.row.span,#filters,#buildOrigin,#paneSheet .row,.axisRow,#primer>.row{flex-wrap:wrap}
+header .brand svg,.key i,#help{flex-shrink:0}
+#controls,.stage,#modebar,.tools,#info,footer,#result,#examine,#advice{min-width:0}
+.choice button,.tools button{flex:1}
+.choice button{padding:6px}
+.primary{width:100%;margin:12px 0}
+
+/* Header and chapter navigation */
+header{padding-bottom:9px}
+header .brand{margin-right:auto;display:flex;gap:6px;align-items:center}
+header button{font-weight:600;font-size:0.8125rem;border:none;color:var(--teal);background:transparent;padding:5px;min-height:39px}
+header #help{border:1.6px solid #9db6a9;min-height:max(30px,1.7rem);width:max(30px,1.7rem);font-size:1rem;border-radius:50%;padding:0;margin-left:3px}
+#progress,#openCode{padding:4px 3px}
+#progress.saving:before,#progress.warning:before{content:"";width:7px;height:7px;display:inline-block;background:#07836e;border-radius:50%;margin:0 4px 1px 0}
+#progress.warning:before{background:#b35316}
+#dims{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 1.68fr 2.06fr;gap:3px;background:#e5ebdf;padding:3px;border-radius:11px}
+#dims button{font-size:0.875rem;min-width:0;min-height:38px;border:0;padding:4px 0;white-space:nowrap;background:none}
+#dims button[aria-pressed=true]{background:var(--ink)}
+#modebar{margin:10px 0 8px;gap:7px}
+#modebar select{min-width:0;flex:1;width:100%;font-size:1rem;letter-spacing:-.3px;padding-inline:9px 1px}
+#modebar button{min-width:43px;font-size:1.4375rem;padding:0;line-height:1}
+#level:disabled{opacity:1;appearance:none;-webkit-text-fill-color:var(--ink);cursor:default}
+#modebar #reroll{font-weight:600;font-size:0.8125rem;padding:2px 8px;color:var(--teal)}
+#modebar #drawOpts,#modebar #newDraw{font-size:0.875rem;padding:4px 10px;font-weight:650;color:var(--teal);display:flex;align-items:center;gap:5px}
+#modebar #newDraw{background:var(--ink);color:white;border-color:var(--ink)}
+#modebar #drawOpts svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round}
+#modebar #newDraw span{font-size:1.0625rem;line-height:.8}
+#modebar.dealt{gap:5px;flex-wrap:wrap;container:modebar / inline-size}
+#modebar.dealt #level{font-size:0.9375rem}
+#intro{font:1.125rem/1.25 Georgia,serif;margin:10px 2px 11px;text-wrap:pretty;overflow-wrap:anywhere}
+#info{font-size:0.8125rem;color:var(--muted);margin:6px 1px;gap:9px;min-height:28px}
+#caption,#inspect,#study{color:var(--teal);font-size:0.875rem;padding:0 4px;background:transparent;border:0;min-height:37px}
+#caption{font:700 0.75rem ui-monospace,monospace;letter-spacing:.3px;min-height:29px;padding:0 2px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#a0bbae}
+#openCourse{display:flex;align-items:center;gap:5px;min-height:29px;padding:0 3px;white-space:nowrap;background:none;color:var(--teal);border:0;font-size:0.8125rem;font-weight:600}
+#guideend{font-size:0.8125rem;color:var(--muted);font-weight:500}
+#tally{margin-left:auto;font-variant-numeric:tabular-nums}
+#tally,.key>span,#heldLabel{white-space:nowrap}
+#intro:empty,#lesson:empty,#trace:empty,#note:empty,#layerbar:empty,#planeKey:empty,#drawLabel:empty{display:none}
+
+/* Board, visible panes and magnifier */
+.stage{background:var(--wash);border:1px solid #cbd9ce;border-radius:15px;margin-bottom:9px;overflow:hidden}
+.toolbar{padding:6px 8px;min-height:43px}
+.toolbar b{font-size:0.8125rem;line-height:1.2}
+#filters{display:flex;gap:2px;padding:2px;background:#d2dfd5;border-radius:8px}
+#filters button{padding:4px 10px;min-height:33px;border-radius:7px;font-size:0.8125rem;border:0;background:transparent;white-space:nowrap}
+#filters button[aria-pressed=true]{background:#fffef9;color:var(--ink);box-shadow:0 1px 2px #163f3826}
+#board{display:block;margin:0 auto;width:calc(100% - 10px);touch-action:manipulation}
+#board .layer{cursor:zoom-in}
+#board .back{cursor:zoom-out}
+.key{justify-content:center;gap:12px;font-size:0.75rem;padding:9px 2px 10px;color:#385653}
+.key span,.quiet{display:flex;align-items:center;gap:4px}
+.key i{display:inline-block;border-radius:50%;width:13px;height:13px}
+.fill{background:var(--teal)}
+.ring{border:2px dashed var(--teal)}
+.key .void{position:relative}
+.key .void:before,.key .void:after{content:"";position:absolute;inset:5px -1px auto;height:3px;border-radius:3px;background:#a4610b;transform:rotate(45deg)}
+.key .void:after{transform:rotate(-45deg)}
+.key .pivot{border:1px solid var(--ink);background:var(--held,var(--teal));box-shadow:inset 0 0 0 2px var(--wash)}
+#legendhole{color:#855211;font-weight:650}
+#layerbar{font-size:0.8125rem;font-weight:600;text-align:center;color:var(--muted)}
+#layerbar button{min-height:33px;padding:3px 8px;font-size:0.8125rem}
+#noEmpty{font-size:0.8125rem;color:var(--muted)}
+#paneCount{font-size:0.875rem}
+#lens{border:0;background:transparent;color:var(--teal);padding:2px 0;display:flex;align-items:center;gap:4px;justify-content:center;min-height:26px;min-width:26px;font-size:0.75rem}
+#lens svg{width:14px;height:14px}
+#bigPane{display:block;width:100%;height:min(48vh,330px);margin:8px auto}
+#paneItems{font-size:0.9375rem;text-align:center}
+#priorPane,#nextPane{font-size:1.375rem;line-height:1;width:44px}
+.magnify{cursor:zoom-in}
+#paneSheet .axisRow{justify-content:center}
+
+/* The same positive directions apply in every pane */
+.axisKey{display:inline-flex;vertical-align:middle;flex:none;color:var(--ink);line-height:1}
+.axisKey svg{display:block;width:4rem;height:2rem;margin:0;overflow:visible}
+.axisKey text{font:700 14px system-ui,sans-serif;fill:currentColor;text-anchor:middle}
+.axisKey path{stroke:var(--teal);stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#view{margin-inline-start:.125rem}
+
+/* Wire strip and link inspection */
+.wireline{display:flex;justify-content:center;align-items:center;gap:1px;min-width:0;flex-wrap:wrap;margin:auto;font:600 clamp(0.5625rem,2.6vw,0.75rem) ui-monospace,monospace;padding:4px 2px;letter-spacing:-.4px}
+.wireline b{padding:0 1px;color:var(--ink);white-space:nowrap}
+.wireline span{display:inline-grid;place-items:center;background:var(--c);color:white;border-radius:50%;width:1.58em;height:1.58em;flex:none;letter-spacing:0}
+#links{min-height:33px;width:calc(100% - 14px);background:#fffef8bd;border:none;margin:3px auto 1px;box-shadow:0 1px 2px #17383512;padding-inline:3px}
+#links:after{content:"›";font:700 1.0625rem/1 system-ui;color:var(--teal);padding-left:5px}
+#links:not(.long){font-size:clamp(0.625rem,3vw,0.8125rem);gap:3px}
+#links .traced{background:#ffd582;box-shadow:0 0 0 2px #ffd582;border-radius:2px}
+#wireFacts{color:var(--teal);font-weight:700;font-size:0.875rem}
+#examine{padding:10px 5px;border-top:1px solid var(--line)}
+#trace,#positions{overflow-wrap:anywhere}
+#positions{font:0.8125rem/1.65 ui-monospace,monospace;padding-bottom:8px}
+.directionRow{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr)) 1.45em;gap:3px;align-items:center;text-align:left;font-size:0.9375rem;width:100%;color:var(--teal);padding:5px 11px;margin:3px 0}
+.directionRow b{font-family:ui-monospace,monospace;color:var(--ink)}
+.directionRow span:last-child{text-align:center}
+
+/* Turns, hints and results */
+#controls{container:controls / inline-size}
+#planes{display:grid;gap:5px;margin:7px 0}
+#planes button{font:700 0.9375rem/1 ui-monospace,monospace;padding:0;min-height:43px}
+#planes button.idle:not([aria-pressed=true]){color:#51665c;background:transparent}
+#planes button.idle[aria-pressed=true]{background:#425e59}
+#planes button:after{display:block;font:700 0.6875rem/1 system-ui;height:.72em;content:attr(data-mark);letter-spacing:2px}
+.turns{display:grid;grid-template-columns:1.34fr 1fr;gap:6px;margin-top:7px}
+.turns button{background:var(--ink);color:white;min-height:48px;border:none;padding:5px 1px;font-size:clamp(0.8125rem,3.8vw,1rem);letter-spacing:-.3px;min-width:0;overflow-wrap:normal}
+.turns span{font-size:1.3125rem;vertical-align:-1px}
+.turns button.muted{background:#dae1da;color:#465c57}
+.tools button{background:transparent;border:none;color:var(--teal);padding:3px;white-space:nowrap}
+.tools{gap:5px;margin:2px 0}
+#note,#result{background:#e0ede3;border-radius:10px}
+#note{display:flex;align-items:center;gap:7px;margin:5px 0;padding:6px 9px;font-size:0.875rem;line-height:1.28}
+#note span{flex:1}
+#note button{padding:5px 9px;min-height:39px;background:var(--paper);color:var(--teal)}
+#result{padding:13px 15px;font-size:0.9375rem;margin:8px 0}
+#result strong{font-size:1.0625rem}
+#solved,#bonus{width:100%;margin-top:9px}
+#result p{margin:5px 0 0}
+#detour,#leaveBranch{display:block;width:100%;margin:8px 0 0;color:var(--teal)}
+#leaveBranch{margin:0;font-weight:600;border:none;background:transparent;font-size:0.8125rem}
+#result:not(.drawResult) :is(#sameWire,#otherWire,#workFromDraw){display:none}
+#result.drawResult{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.drawResult :is(strong,#lesson,#solved),.drawResult #bonus[hidden]+#workFromDraw{grid-column:1/-1}
+#result.drawResult button{margin:0;padding:6px 3px;font-size:0.9375rem;min-height:42px}
+#result.drawResult small{display:block;font-weight:500;font-size:0.75rem}
+#result.drawResult p{margin:0 0 4px}
+footer{margin:9px 0;border-top:1px solid var(--line);padding:6px 0}
+footer button,footer #inspect,footer #study{font-size:0.8125rem}
+#rulesbtn{color:var(--teal);border:none;background:transparent;padding:2px 4px}
+footer span{color:#718880}
+
+/* Dialogs, progress and puzzle codes */
+dialog{background:#f9f6ed;border:none;border-radius:18px;width:min(525px,94vw);padding:0;max-height:87svh;color:var(--ink);overscroll-behavior:contain;container:sheet / inline-size}
+dialog::backdrop{background:#0e2e2dd1}
+dialog article{padding:3px 19px 20px}
+dialog .sticky{position:sticky;top:0;padding:9px 12px 9px 18px;background:#f9f6ed;border-bottom:1px solid var(--line);z-index:2}
+dialog .sticky h2{font-size:1.5rem;margin:0}
+dialog .sticky button{font-size:1.5rem;min-width:43px;padding:2px;border:none;background:transparent}
+#sheet select,#sheet button{max-width:100%}
+#sheet #buildLoad{min-width:0}
+#sheet .choice button{min-width:0}
+dialog article>button,dialog article>p,dialog article label{overflow-wrap:anywhere}
+.space{margin:11px 0;flex-wrap:wrap}
+.inset{background:var(--wash);padding:10px 4px;border-radius:12px}
+.inset>svg{display:block;width:100%}
+#record{text-align:center;color:var(--muted);font-size:0.8125rem}
+#records button{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:9px 0;text-align:left;border:none;border-radius:0;background:transparent;width:100%;border-bottom:1px solid var(--line)}
+#records button span:first-child{min-width:0;overflow-wrap:anywhere}
+#records button small{display:block;overflow-wrap:anywhere;color:var(--muted);font:500 .76rem/1.4 ui-monospace,monospace;letter-spacing:0}
+#records button span:last-child{color:var(--teal);font-size:0.8125rem;font-weight:500;flex-shrink:0;max-width:48%}
+#record:empty,#copyMessage:empty,#storageMessage:empty,#resumeMessage:empty{display:none}
+.codeCard{display:flex;align-items:center;justify-content:space-between;gap:9px;border-radius:10px;background:var(--wash);padding:15px 12px;margin:14px 0}
+#nowcode{font:700 0.9375rem ui-monospace,monospace;overflow-wrap:anywhere}
+#manualCopy{width:100%;font-size:1rem}
+#save,#forget{width:100%}
+#error,#remove,#confirmReplace,#storageMessage.warning,#warnings,#saveProblem{color:#963b0e}
+#storageMessage{color:var(--teal)}
+#forget:not([hidden]),#replaceActions,#forgetActions{margin-top:8px}
+#saveProblem,#warnings{font-size:0.875rem}
+#replayOption{margin-top:12px}
+#cardpick button{min-width:76px}
+#cardpick{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:18px 0 8px}
+#cid{min-width:0;flex:1;width:50%;font-size:1rem;cursor:text}
+
+/* Workshop */
+#builder select,#targets select{font-size:0.9375rem;font-weight:600;min-height:39px;min-width:0;padding:3px 6px}
+#builder .small{margin:4px 0}
+#builder .small button{background:none;border:0;padding:0 6px;font-size:0.8125rem;color:var(--teal);min-height:34px}
+#builder .small b,.span b{font-size:0.875rem}
+#builder .small b{margin-right:auto}
+#buildSteps{display:grid;gap:5px;margin-top:7px}
+#buildSteps button{padding:3px 0;min-width:0;min-height:39px;background:var(--ink);color:white;font:650 1rem ui-monospace,monospace}
+#buildSteps button:disabled{background:#dfe6dd;color:#506962;opacity:.65}
+#buildLengths{flex:1 1 5rem;max-width:220px}
+#buildLengths button{min-height:36px}
+#buildOrigin{display:flex;gap:4px}
+#buildOrigin label{flex:1 1 1.45rem;text-align:center;font-weight:600;min-width:0}
+#builder #buildOrigin select{width:100%;display:block;background:var(--wash);padding:3px 0;font-size:0.875rem;text-align:center}
+#buildNotice:not(:empty){margin-top:8px;font-size:0.875rem;background:#f5e6ca;padding:8px;border-radius:6px}
+#buildLoad{margin:8px auto 4px}
+#builder #copySource{margin:6px 0 9px;color:var(--teal);font-size:0.875rem;font-weight:620}
+#builder #socketChoice{margin:0 0 10px}
+#builder #socketChoice button{font-size:0.9375rem;padding:6px}
+#targets #matchGoal{margin:4px 0}
+#targets #playTarget{margin-top:5px}
+
+/* Course map, comparisons and wire notes */
+#total{margin:13px 0;font-size:clamp(1rem,5.05vw,1.375rem);text-align:center}
+#totalText{font-size:0.875rem;margin:8px 0 5px;text-align:center;color:var(--muted)}
+#chapters{gap:5px}
+#results details{padding-left:15px;border-top:0;border-bottom:1px solid #d5ddd0}
+#results summary{font-size:0.8125rem;padding:12px 0}
+#results button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 3px;background:none;border:none;border-radius:0;border-bottom:1px solid var(--line);text-align:left;font-weight:550;line-height:1.25;min-height:44px}
+#results span{font-size:0.8125rem;color:var(--teal);font-variant-numeric:tabular-nums}
+#results span:last-child{margin-left:auto;flex-shrink:0}
+#results{margin-bottom:12px}
+#results button b{font-weight:550;flex:1}
+#results button span:first-child{text-align:center;min-width:1.9em}
+#results button[aria-current]{background:var(--wash);box-shadow:inset 3px 0 var(--teal)}
+#results button span:last-child{font-size:0.75rem;font-weight:600}
+#series{margin-top:9px;border-bottom:1px solid var(--line)}
+#series summary{font-size:0.875rem;padding:12px 0}
+#seriesMenu{display:grid;gap:6px;margin-bottom:10px}
+#finish #returnCourse{margin:2px 0}
+#reviewLegend{margin:0 8px 4px;font-size:0.8125rem;color:var(--muted);flex-wrap:wrap}
+#reviewBoard{height:auto;max-height:190px}
+#reviewWire{padding:5px;margin:6px 3px 0;background:var(--paper);border-radius:7px}
+#comparison h3,#finish h3{margin-top:12px}
+#comparison .choice{margin:10px 0}
+#comparison .choice button{font-size:0.875rem;padding:5px 3px}
+#comparison button.primary,#finish button.primary{margin:3px 0}
+#observation{min-height:4.2em;margin:10px 0 5px}
+#comparison .inset{padding-bottom:7px}
+#read details{border-top:0}
+#read summary{font-size:1rem}
+#read section{padding:15px 0 5px;border-bottom:1px solid var(--line)}
+#read button{margin:4px 0 12px;width:100%}
+.aside{color:var(--muted);font-size:0.875rem}
+#notesExtras h3{margin:18px 0 10px}
+#notesExtras button{margin:3px 0}
+#courseScore{text-align:center;margin:6px 0 12px}
+
+/* Endless filters and replay */
+#drawSheet h3{margin:0}
+#solvedCount,#available{font-size:0.8125rem;color:#43635b}
+#drawSheet .aside{margin:8px 0 13px}
+#tour{color:var(--teal)}
+.chooser{padding:12px;background:var(--wash);border-radius:13px;margin:8px 0 12px}
+#clearMix{font-weight:600;color:var(--teal);padding:3px 0;background:none;border:0;min-height:36px}
+.chooser label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;font-size:0.875rem;font-weight:650}
+.chooser select{width:72%;max-width:300px;min-width:0;padding:5px 3px 5px 8px;font-size:1rem}
+#drawSheet #kindHint{margin:12px 0 5px;font-size:0.875rem}
+#drawSheet #available{text-align:center;margin:0}
+#drawSheet #dealMixed{margin:6px 0}
+#drawInfo p{font-size:0.9375rem}
+#transfer h3{margin-top:10px}
+#tryOptions{margin:12px 0 6px}
+#tryOptions button{font-size:0.875rem}
+#transfer .inset{padding:8px 4px}
+#transfer .inset .row{font-size:0.8125rem;margin:0 7px 4px}
+#transfer #changeStrip{background:var(--paper);border-radius:7px;margin:4px}
+#tryBoard{width:100%;height:auto;max-height:min(33vh,250px)}
+#whichStep{font-variant-numeric:tabular-nums}
+#transfer #replayPanel .row{margin-top:8px;text-align:center}
+#replayPanel button{font-size:1.4375rem;line-height:1;min-width:44px}
+#changeMove{font-size:0.875rem;font-weight:650}
+#transfer #diagnosis{font-size:0.9375rem;margin:6px 0 8px}
+#transfer #doneTest{margin:0}
+#transfer #tryOther{margin:7px 0}
+#predict p{font-weight:600;margin:10px 0}
+#predict{margin-bottom:7px}
+#transfer .choice button[aria-pressed=true]{background:var(--ink)}
+#newDraw:disabled{opacity:.7}
+#drawLabel{padding:3px 0 6px;display:block;color:var(--teal);font-weight:650;font-size:0.875rem}
+#drawLabel:empty{display:none}
+#packFacts{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px;font-size:0.875rem}
+#drawDims,#socketChoice{width:100%;display:flex;gap:6px}
+#drawDims button,#socketChoice button{flex:1}
+#drawSheet .primary{margin:0 0 7px}
+#continueDraw{font-size:0.9375rem}
+
+/* How to play */
+#rules h3{margin-top:14px}
+#rules details{padding:1px 0}
+#rules #primer{padding:9px 12px;margin:12px 0}
+#rules .inset>svg{width:100%;height:auto;max-height:157px;display:block;margin:7px 0}
+#rules #demo{max-height:clamp(118px,21svh,157px)}
+#demoSteps button{flex:1 0 5em}
+#rules #demoCaption{font-size:0.875rem;min-height:2.9em;margin:8px 0 2px;color:var(--muted)}
+#rules #demoView{font-size:0.8125rem;font-weight:600;color:var(--muted)}
+#rules summary{padding:13px 0}
+#rules #located{text-align:center;font-size:0.875rem;font-weight:600}
+#findPin{margin-bottom:10px}
+#whichPin{font-size:1rem}
+.marks{padding:0;list-style:none}
+.marks li{display:grid;grid-template-columns:32px auto;gap:12px;margin:12px 0;align-items:center}
+.marks i{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;font:700 0.9375rem system-ui;color:var(--teal)}
+.marks .helpPin{color:white;background:var(--teal)}
+.marks .helpTag{position:relative}
+.helpTag:after{position:absolute;content:"1";color:white;top:-6px;right:-5px;background:#a54818;border-radius:50%;font:700 0.6875rem/1rem system-ui;width:16px;text-align:center}
+.marks .helpGoal{border:2px dashed var(--teal)}
+.marks .helpGap{color:#a4610b;font-size:1.625rem}
+.marks .helpPivot{outline:2px solid var(--ink);outline-offset:3px}
+
+/* Width adjusts type and spacing. Keep the selectors in descending order. */
+@media (min-width:800px) {
+  main{max-width:580px;padding-top:20px}
+}
+@media (max-width:420px) {
+  #modebar:has(#reroll:not([hidden])) #level{font-size:0.875rem}
+  #dims button{font-size:0.8125rem}
+}
+@media (max-width:410px) {
+  #filters button{font-size:0.75rem;padding:3px 7px}
+  .toolbar{gap:4px}
+  .toolbar:has(#unzoom) #layerbar button{padding-inline:6px}
+}
+@media (max-width:400px) {
+  .wireline.long{font-size:clamp(0.5rem,2.4vw,0.625rem);gap:0}
+  .wireline.long b{padding:0 .5px}
+  #links.long:after{display:none}
+}
+@media (max-width:380px) {
+  header{gap:4px}
+  header .brand{gap:4px}
+  header .brand svg{width:24px}
+  h1{font-size:1.375rem}
+  #progress,#openCode{font-size:0.75rem;padding:2px}
+  #info{font-size:0.75rem;gap:5px}
+  #caption,#guideend{font-size:0.6875rem}
+  #modebar #level{font-size:0.875rem}
+  #reviewLegend{font-size:0.75rem}
+  .stage .key{gap:7px}
+  #lens{font-size:0.6875rem}
+  .stage .key:has(#legendhole:not([hidden])) #lens span{display:none}
+  #openCourse{font-size:0.6875rem;gap:3px}
+  #dims{gap:1px}
+  #dims button{font-size:0.75rem}
+}
+@media (max-width:365px) {
+  #rules #primer{padding-inline:8px}
+  #rules #demoTitle{font-size:0.875rem}
+  #comparison .choice button{font-size:0.8125rem}
+  .chooser{padding:10px}
+  .chooser select{font-size:0.875rem;padding:5px}
+  #tryOptions button{font-size:0.8125rem}
+}
+@media (max-width:360px) {
+  main{padding-top:6px}
+  .key{gap:6px;font-size:0.6875rem}
+  #intro{font-size:1.0625rem}
+  .row{gap:4px}
+  .tools button{font-size:0.8125rem}
+  #filters button{padding:3px 6px}
+  .toolbar b{font-size:0.75rem}
+  footer button,footer #inspect,footer #study{font-size:0.75rem}
+  td,th{padding:6px 1px;font-size:0.6875rem}
+  #layerbar button{font-size:0.75rem;padding:3px 5px}
+  dialog article{padding:3px 12px 16px}
+  #builder .small b,#builder .small button{font-size:0.75rem}
+  #builder select,#targets select{font-size:0.875rem}
+  #modebar #reroll{font-size:0.75rem}
+}
+@media (max-width:350px) {
+  #info{gap:4px}
+  #openCourse{padding:0}
+}
+@media (max-width:340px) {
+  #lens span{display:none}
+  .stage .key{gap:6px}
+  #comparison .choice button{font-size:0.75rem}
+  #drawSheet .chooser select{font-size:0.8125rem}
+  #drawSheet .chooser label{font-size:0.8125rem}
+  #transfer #changeText,#transfer #diagnosis{font-size:0.875rem}
+}
+@media (max-width:335px) {
+  header .brand svg{display:none}
+  #modebar{gap:4px}
+  .turns span{font-size:1rem}
+  .turns button{font-size:0.8125rem}
+  .choice button{padding:5px 3px}
+}
+
+/* Reduce vertical spacing on short screens. fitBoard moves the controls into a compact header where needed. */
+@media (max-width:600px) and (max-height:880px) {
+  main{padding-top:6px}
+  header{padding-bottom:5px}
+  #modebar{margin:6px 0}
+  #intro{font-size:1.0625rem;margin:6px 1px 7px}
+  #info{margin:4px 0}
+  .toolbar{padding:4px 7px;min-height:35px}
+  .key{padding:6px 2px 7px}
+  .stage{margin-bottom:6px}
+  #planes{margin:5px 0}
+  .turns{margin-top:5px}
+}
+@media (max-height:755px) {
+  main{padding-top:3px}
+  header{padding-bottom:2px}
+  header button{min-height:35px}
+  #dims button{min-height:34px}
+  #modebar{margin:4px 0}
+  #modebar select,#modebar button{min-height:39px}
+  #intro{font-size:1rem;line-height:1.17;margin:5px 1px}
+  #info{margin:1px 0;min-height:24px}
+  #caption{min-height:24px}
+  .toolbar{min-height:31px;padding:2px 7px}
+  #filters button{min-height:30px;padding:2px 7px}
+  .key{padding:3px 2px 4px}
+  .stage{margin-bottom:5px}
+  .choice button,.tools button,#planes button{min-height:38px}
+  #planes{gap:4px;margin:4px 0}
+  .turns{margin-top:4px}
+  .turns button{min-height:43px}
+  #note{font-size:0.8125rem;margin:3px 0;padding:3px 6px}
+}
+@media (max-height:740px) {
+  #links{min-height:26px}
+  .key{padding-block:5px}
+}
+@media (max-height:720px) and (max-width:749px) {
+  header.condensed{gap:4px}
+  header.condensed .brand{margin:0}
+  header.condensed .brand svg{display:none}
+  header.condensed h1{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+  header.condensed #info{flex:1;gap:5px;margin-right:auto;justify-content:start}
+  header.condensed #guideend{display:none}
+  header.condensed #tally{margin-left:0;white-space:nowrap}
+  header.condensed #caption{letter-spacing:0}
+  header.condensed #progress,header.condensed #openCode{padding:2px}
+  header.condensed #openCourse{min-height:33px;padding:0;width:22px;justify-content:center}
+  header.condensed #chapterCount{display:none}
+  .toolbar .axisKey svg{width:3.625rem;height:1.8125rem}
+}
+@media (max-height:720px) and (max-width:380px) {
+  header.condensed #caption{display:none}
+  header.condensed #chapterCount{display:inline}
+  header.condensed #openCourse{width:auto}
+}
+@media (max-height:720px) and (min-width:316px) and (max-width:380px) {
+  header.condensed #info:has(#openCourse[hidden]) #caption{display:inline-flex;align-items:center;font-size:0.6875rem;white-space:nowrap}
+  header.condensed #info:has(#openCourse[hidden]){gap:4px}
+}
+@media (max-height:720px) and (max-width:355px) {
+  header.condensed #tally{font-size:0.6875rem}
+  header.condensed #progress.saving:before,header.condensed #progress.warning:before{width:5px;height:5px;margin-right:2px}
+}
+@media (max-height:720px) and (max-width:340px) {
+  header.condensed #chapterCount{display:none}
+  header.condensed #openCourse{width:24px}
+}
+@media (max-height:660px) {
+  #note{padding:2px 6px}
+}
+@media (max-height:620px) and (max-width:749px) {
+  main{padding-top:1px}
+  header{padding-bottom:0}
+  #modebar{margin:2px 0}
+  #modebar button,#modebar select{min-height:34px}
+  #dims button{min-height:31px}
+  .toolbar{padding:1px 5px}
+  .key{padding-block:2px}
+  .stage{margin-bottom:3px}
+  #controls .choice button,#planes button{min-height:34px}
+  .turns button{min-height:40px}
+  #planes{margin:3px 0;gap:3px}
+  .turns{margin-top:3px}
+}
+
+/* Wide screens place the controls beside the board */
+@media (min-width:750px) and (max-height:740px), (min-width:970px) {
+  main{max-width:1000px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:32px;align-content:start;align-items:start;padding-top:clamp(12px,4vh,42px)}
+  header,#dims,#warnings{grid-column:1/-1}
+  #warnings{grid-row:12}
+  header{padding-bottom:13px}
+  h1{font-size:2.0625rem}
+  #dims{margin-bottom:17px}
+  #info{grid-column:1;grid-row:3;align-self:center}
+  .stage{grid-column:1;grid-row:4/12}
+  #modebar,#advice,#controls,#result,.tools,#record,footer,#examine,#saveProblem{grid-column:2}
+  #modebar{margin:0 0 5px;grid-row:3}
+  #intro{font-size:1.25rem;margin:15px 0 18px}
+  #advice{grid-row:4}
+  #controls,#result{grid-row:5}
+  .tools{grid-row:6}
+  #record{grid-row:7}
+  #leaveBranch{grid-column:2;grid-row:8}
+  footer{grid-row:9}
+  #examine{grid-row:10}
+  #saveProblem{grid-row:11}
+  #planes button,.choice button{min-height:48px}
+  .turns button{min-height:54px}
+  .stage{padding:6px}
+}
+
+/* Leave room for the title and check mark even on a narrow landscape column. */
+@container modebar (max-width:26rem){
+  #modebar.dealt #level{font-size:0.875rem}
+  #modebar #drawOpts,#modebar #newDraw{padding:4px 7px;font-size:0.8125rem;gap:3px}
+}
+@container modebar (max-width:23.5rem){
+  #modebar #drawOpts svg,#modebar #newDraw span{display:none}
+  #modebar #drawOpts,#modebar #newDraw{padding:4px}
+  #modebar.dealt #level{padding-inline-start:5px}
+}
+@container modebar (max-width:21rem){
+  #modebar #dimText{display:none}
+}
+@container modebar (max-width:20rem){
+  #modebar.dealt #level{font-size:0.8125rem}
+  #modebar #drawOpts,#modebar #newDraw{font-size:0.75rem}
+}
+@container modebar (max-width:18.5rem){
+  #modebar.dealt #level{flex-basis:100%}
+  #modebar #drawOpts,#modebar #newDraw{justify-content:center;flex:auto}
+}
+
+/* Text zoom. Reflow each region according to the space available in that region. */
+@container game (max-width:18rem){
+  #dims{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  #dims #workshop,#dims #endless{grid-column:span 2}
+  header.condensed #info{flex-basis:100%}
+  header .brand{flex-basis:100%;justify-content:center}
+  header.condensed .brand{display:none}
+  header{justify-content:space-evenly}
+  #openCourse,#chapterCount{white-space:normal}
+  #planes button:after{min-height:.8em}
+  .key{column-gap:10px;row-gap:4px}
+  .key #lens span{display:inline}
+  .stage .toolbar{justify-content:center}
+  .stage .toolbar #filters{justify-content:center}
+}
+@container controls (max-width:18rem){
+  #controls .turns{grid-template-columns:minmax(0,1fr)}
+  #controls .turns button{padding-inline:2px;overflow-wrap:anywhere}
+  #controls .turns span{font-size:1em}
+}
+@container controls (max-width:14rem){
+  #planes{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #planes:has(button:nth-child(10)){grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  #controls>.choice button{flex:1 0 100%}
+}
+@container game (max-width:14rem){
+  #result.drawResult{grid-template-columns:minmax(0,1fr)}
+  footer span{display:none}
+  footer button{flex:1 0 100%}
+}
+@container sheet (max-width:18rem){
+  #packFacts{gap:4px}
+  #sheet .sticky h2{font-size:1.1rem}
+  #sheet .chooser label{display:block}
+  #sheet .chooser select{width:100%;max-width:none}
+  #sheet .choice:not(#chapters,#drawDims,#buildLengths,#demoSteps) button{flex:1 0 100%}
+  #sheet .directionRow{padding-inline:0;font-size:.82rem}
+  #sheet #results button{flex-wrap:wrap}
+  #sheet #results button b{flex-basis:55%}
+  #sheet #results button span:last-child{margin-left:auto}
+  #sheet .marks{margin-inline:0}
+  #sheet .marks i{height:1.6rem;width:1.6rem}
+  #sheet .marks li{grid-template-columns:1.6rem auto}
+  #sheet .codeCard{flex-wrap:wrap}
+  #sheet .row{flex-wrap:wrap}
+  #sheet #close{margin-left:auto}
+  #sheet #heading{flex:1}
+}
+@media (prefers-reduced-motion:reduce) {
+  button:active:not(:disabled){transform:none}
+}
+</style></head>
+<body>
+<section id="starting">
+<h1>Quarter Turns</h1>
+<p>Opening the game…</p>
+<p class="webStart">Keep quarter_turns_engine.js beside this page.</p>
+
+<noscript>Open this file in a browser with JavaScript enabled.</noscript>
+</section>
+<main id="game" hidden>
+<div id="warnings" role="alert" hidden></div>
+<header><div class="brand"><svg width="31" height="31" viewBox="0 0 34 34" aria-hidden="true"><path d="M7 7V26H26" stroke="#195953" stroke-width="4" fill="none"/><circle cx="7" cy="7" r="5" fill="#137469"/><circle cx="7" cy="26" r="5" fill="#137469"/><circle cx="26" cy="26" r="5" fill="#bf7524"/><path d="M12 7Q26 8 26 19" fill="none" stroke="#bf7524" stroke-width="2" stroke-dasharray="3 3"/></svg><h1>Quarter Turns</h1></div>
+<button id="progress">Progress</button><button id="openCode">Codes</button><button id="help" aria-label="How to play">?</button></header>
+<nav class="tabs" id="dims" aria-label="Chapters">
+<button data-n="2">2D</button><button data-n="3">3D</button><button data-n="4">4D</button><button data-n="5">5D</button><button id="endless">Endless</button><button id="workshop">Workshop</button></nav>
+<div id="modebar" class="row">
+<button id="prev" aria-label="Previous puzzle">‹</button><select id="level" aria-label="Puzzle"></select><button id="next" aria-label="Next puzzle">›</button><button id="reroll" hidden>New goal</button>
+<button id="drawOpts" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h3m4 0h9M2 14h9m4 0h3"/><circle cx="7" cy="5" r="2"/><circle cx="13" cy="14" r="2"/></svg><span id="dimText"></span> Draws</button><button id="newDraw" hidden>Next</button></div>
+<div id="advice" aria-live="polite"><p id="intro"></p><div id="note" role="status" aria-live="polite"></div></div>
+<div class="row" id="info"><button id="caption" aria-label="Puzzle code"></button><button id="openCourse" aria-label="Course map"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h.5M6 3h8M2 8h.5M6 8h8M2 13h.5M6 13h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="chapterCount"></span></button><span id="guideend"></span><span id="tally"></span></div>
+<div class="stage">
+<div class="toolbar"><b id="view"></b><div id="layerbar" hidden></div><span id="noEmpty" hidden>No empty panes</span><div id="filters" role="group" aria-label="Visible panes"><button id="all">All panes</button><button id="used" aria-label="Hide empty panes">Hide empty</button></div></div>
+<svg xmlns="http://www.w3.org/2000/svg" id="board" role="img"></svg>
+<button id="links" class="wireline" aria-label="Trace the wire"></button>
+<div class="key"><span><i class="fill"></i>Pin</span><span><i class="ring"></i>Goal</span><span><i class="pivot" id="heldKey"></i><span id="heldLabel">A held still</span></span><span id="legendhole"><i class="void"></i>No socket</span><button id="lens" aria-label="Enlarge a pane"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><path d="M13 13l6 6M8 5v6M5 8h6"/></svg><span>Enlarge</span></button></div>
+</div>
+<div id="controls">
+<div class="choice" role="group" aria-label="Which end stays put?"><button id="A">Pivot about A</button><button id="B">Pivot about B</button></div>
+<div id="planes" role="group" aria-label="View or turn plane"></div>
+<div class="turns"><button id="ccw"><span aria-hidden="true">↶</span> Counterclockwise</button><button id="cw"><span aria-hidden="true">↷</span> Clockwise</button></div>
+</div>
+<div id="result" role="status" hidden><strong id="outcome"></strong><p id="lesson"></p><button class="accent" id="solved"></button><button id="detour" hidden></button><button id="sameWire">Same wire</button><button id="otherWire">Another wire</button><button id="bonus" hidden></button><button id="workFromDraw">Workshop</button></div>
+
+<div class="tools" id="tools"><button id="undo">Undo</button><button id="reset">Reset</button><button id="hint">Hint</button></div>
+<div id="record"></div><button hidden id="leaveBranch"></button><p id="saveProblem" role="status" hidden></p>
+<footer class="row"><button id="inspect" aria-expanded="false">Details</button><span>·</span><button id="rulesbtn">How to play</button><span>·</span><button id="study">Wire notes</button></footer>
+<div id="examine" hidden>
+<div id="drawLabel"></div><p id="wireFacts"></p><b>Goal</b><div id="wireTarget" class="wireline"></div><p id="paneCount" hidden></p><p id="metrics"></p><p id="pinned" hidden></p><div id="positions"></div><p id="trace"></p></div>
+</main>
+<dialog id="sheet"><div class="row sticky"><h2 id="heading"></h2><button id="close" aria-label="Close">×</button></div>
+<article id="rules" hidden>
+ <h3>Put each pin in its ring.</h3>
+ <p>Choose an end to hold still. Turn the whole wire a quarter turn, clockwise or counterclockwise. You can change ends as often as you like.</p>
+ <section class="inset" id="primer">
+  <div class="row"><strong id="demoTitle"></strong><span class="row axisRow"><span id="demoAxes"></span><span id="demoView">Pivot about A</span></span></div>
+  <svg xmlns="http://www.w3.org/2000/svg" role="img" id="demo"></svg>
+  <div class="choice" id="demoSteps"><button id="showBefore">Before</button><button id="showAfter">After</button></div>
+  <p id="demoCaption" aria-live="polite"></p>
+ </section>
+ <details id="readPlane">
+  <summary>How do I find a pin in my puzzle?</summary>
+  <p>The orange circle marks the pin you choose.<span id="planeKey"></span></p>
+  <div class="row" id="findPin"><label for="whichPin">Find a pin</label><select id="whichPin"></select></div>
+  <div class="inset" id="located"><span id="pinAxes"></span><svg role="img" xmlns="http://www.w3.org/2000/svg" id="pinDiagram"></svg><p id="address"></p></div>
+  <p id="planeTip"></p>
+  <p id="fiveTip"></p>
+  <p id="panesTip">Choose <b>Hide empty</b> to keep just the panes with pins, rings or missing sockets. Read their labels. Two panes side by side may now be far apart. <b>Enlarge</b> lets you inspect them one at a time.</p>
+ </details>
+ <details><summary>What do the marks mean?</summary>
+  <ul class="marks">
+   <li><i class="helpPin">A</i><span>A and B are the ends. The numbers run from A toward B.</span></li>
+   <li><i class="helpGoal">A</i><span>A dashed ring shows where a pin belongs. A solid ring means it’s home.</span></li>
+   <li><i class="helpPin helpTag">A</i><span>The little badge tells you whose ring this pin is sitting in.</span></li>
+   <li><i class="helpPin helpPivot">A</i><span>The dark outer circle marks the pivot. Green corners mark the same spot in other panes.</span></li>
+   <li><i class="helpGap">×</i><span>No socket. A link can lie across the gap or swing over it. A pin can’t land there.</span></li>
+  </ul>
+  <p>Read the strip under the board from A to B. <b>+2X</b> means two steps in the positive X direction. A link between panes may be dashed or left out of the picture. Tap the strip to follow it.</p>
+ </details>
+ <details><summary>Which turns are possible?</summary>
+  <p>Every pin must land on a socket. A turn that leaves every pin where it was doesn’t count. Tap a gray turn button to find out what’s wrong.</p>
+  <p>From 3D on, choose a plane before turning. Each dot under its letters stands for one legal turn about the selected end. Even a plane with no dots can give you a useful view.</p>
+  <p>The arrows tell you which way the coordinates increase. The other coordinates stay put, so each pin stays in its pane. Where’s the pivot if it’s in another pane? Look for the green corners. That’s the spot to turn about.</p>
+ </details>
+ <details><summary>Hints, scores and undo</summary>
+  <p><b>Hint</b> gives a clue to a shortest solution from where you are. <b>More</b> suggests a landing. <b>Show turn</b> picks the pivot and plane and tells you which way to turn. You make the move.</p>
+  <p><b>Min</b> gives the fewest turns from the start. Take as many as you like. Changing the pivot or the view costs nothing. <b>Undo</b> takes back one turn. <b>Reset</b> starts over and keeps your best score.</p>
+ </details>
+ <details><summary>The course and optional puzzles</summary>
+  <p>Pick a dimension and a puzzle. Follow the arrows to stay on the main course. A diamond marks a detour. It brings you back to the next puzzle on the main course.</p>
+  <p>Open the <b>Course map</b> from Progress to find every detour or play a series across dimensions. Each puzzle has one score wherever you play it.</p>
+ </details>
+ <details><summary>Endless and the Workshop</summary>
+  <p><b>Endless</b> starts in the dimension you’re playing. Tap <b>Draws</b> to change dimensions, pick a wire, a problem or a length, or play in order.</p>
+  <p>After a win, <b>Same wire</b> gives the pins new rings. The missing sockets can change too. <b>One change</b> asks whether your solution still works on a slightly different board.</p>
+  <p>The <b>Workshop</b> copies the starting wire. Try putting a missing socket back and choosing <b>Use the original rings</b>. How many turns did the gap cost you?</p>
+ </details>
+ <details><summary>Saving and sharing</summary>
+  <p>Switch puzzles whenever you like. To keep your place after you close or reload the page, open <b>Progress</b> and choose <b>Remember on this device</b>.</p>
+  <p><b>Codes</b> lets you open a puzzle or share its starting position and goal. Your moves stay private.</p>
+ </details>
+</article>
+
+<article id="codes" hidden>
+<div class="codeCard"><span>Current puzzle</span><b id="nowcode"></b></div>
+<div class="choice"><button id="copyCode">Copy code</button><button id="copyLink" hidden>Copy link</button></div>
+<p class="aside">A code gives another player the same wire, rings and missing sockets. Your moves stay private. Codes work offline too.</p>
+<p id="copyMessage" role="status"></p>
+<input id="manualCopy" aria-label="Select and copy" readonly hidden>
+<h3>Open a puzzle</h3>
+<form id="cardpick"><input id="cid" aria-label="Puzzle code or link" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="Code or link"><button class="accent">Open</button></form>
+<span id="error" role="alert"></span>
+<p id="resumeMessage" role="status"></p>
+<div class="choice" id="replayOption" hidden><button class="accent" id="resume">Resume</button><button id="replay">Start over</button></div>
+</article>
+<article id="saves" hidden>
+<h3 id="device"></h3>
+<p id="deviceInfo"></p>
+<p class="aside">No cookies or accounts. Your progress stays in this browser.</p>
+<p id="storageMessage" role="status"></p>
+<button id="save" class="accent"></button>
+<button id="forget" hidden>Remove save…</button>
+<div id="replaceActions" hidden>
+<p id="replaceQuestion"></p>
+<div class="choice" role="group" aria-labelledby="replaceQuestion"><button id="cancelReplace">Cancel</button><button id="confirmReplace"></button></div>
+</div>
+<div id="forgetActions" hidden>
+<p id="removeQuestion">Remove your Quarter Turns save from this browser? Your progress will stay in this tab until you close or reload it.</p>
+<div class="choice" role="group" aria-labelledby="removeQuestion"><button id="keep">Cancel</button><button id="remove">Remove save</button></div>
+</div>
+<h3>Solved</h3><p class="aside" id="summary"></p>
+<button class="primary" id="courseMap">Course map →</button>
+<div id="records"></div>
+</article>
+<article id="paneSheet" hidden><div class="row space"><button id="priorPane" aria-label="Previous pane">‹</button><span class="row axisRow"><span id="paneAxes"></span><b id="paneLabel"></b></span><button id="nextPane" aria-label="Next pane">›</button></div><svg id="bigPane"></svg><p id="paneItems"></p></article>
+<article id="traceSheet" hidden><div id="traceList"></div></article>
+<article id="builder" hidden>
+ <div class="row space"><label>Board <select id="buildN"><option value="2">2D</option><option value="3">3D</option><option value="4">4D</option><option value="5">5D</option></select></label><select aria-label="Sockets per axis" id="buildSize"></select><select aria-label="View" id="buildView"></select></div>
+ <div id="copySource" class="aside" hidden></div>
+ <div id="workshopGap" hidden>
+ <div id="socketChoice" class="choice" role="group" aria-label="Missing sockets"><button id="keepGap">Keep ×</button><button id="fillGap">Restore sockets</button></div>
+ <p id="gapReason" class="aside" role="status" hidden>A missing socket can’t have a pin on it.</p>
+ </div>
+ <section class="inset"><span id="buildAxes"></span><svg id="buildPreview" aria-label="Wire preview"></svg><div class="wireline" id="buildPins"></div></section>
+ <div class="row small"><b id="buildFact"></b><button id="buildUndo">Remove last link</button><button id="buildClear">Clear</button></div>
+ <div class="row span"><b>Link length</b><div id="buildLengths" class="choice"></div></div>
+ <div id="buildSteps" aria-label="Add a link"></div>
+ <p id="editGapReason" class="aside" aria-hidden="true" hidden></p>
+ <div id="buildNotice" role="status"></div>
+ <button class="accent primary" id="chooseGoal">Choose a goal →</button>
+ <details id="moveWhole"><summary>Move the whole wire</summary><p>Choose the coordinates of A. The rest of the wire moves with it.</p><div id="buildOrigin"></div></details>
+ <button id="buildLoad" class="quiet">Restore the puzzle’s starting wire</button>
+
+ <p class="aside">You start with a copy of the original wire. <b>Clear</b> leaves A in place. Choose a length and a direction to add a link. Each bend must be a right angle. The wire can’t cross or touch itself. You can use up to nine links.</p>
+ <p class="aside">Changing the board starts a new wire in one corner, with all the sockets in place.</p>
+</article>
+<article id="targets" hidden>
+ <div class="row space"><b>Shortest solution</b><select id="distance" aria-label="Shortest solution"></select><select id="goalPlane" aria-label="View"></select></div>
+ <section class="inset"><span id="goalAxes"></span><svg id="goalPreview" aria-label="New puzzle preview"></svg><div class="wireline" id="goalTrace"></div></section>
+ <p class="aside">The pins show the start. The strip shows how the wire will look when every pin is in its ring.</p>
+ <h3 id="sizes"></h3>
+ <p role="status"><span id="goalCount"></span> <span id="anotherTip"><b>Another goal</b> keeps the same minimum.</span></p>
+ <button id="matchGoal" class="primary" hidden>Use the original rings</button>
+ <button class="primary accent" id="playTarget">Play this puzzle →</button>
+ <div class="choice"><button id="goEdit">Edit wire</button><button id="different" aria-describedby="goalCount">Another goal</button></div>
+ <p class="aside">To keep a copy before you make a turn, choose <b>Play this puzzle</b>, then <b>Codes → Copy code</b>.</p>
+</article>
+<article id="read" hidden>
+ <p>You may prefer to try the puzzles before reading the answers.</p>
+ <section><details><summary>How many dimensions does a wire need?</summary>
+ <p>Run a finger along the strip under the board, from A to B. Count the different letters between the pins. Never mind the signs or the lengths. For +X, +Y, −2X, +Z, −Y, I get three.</p>
+ <p>Why does that work? Subtract the position of one pin from that of the next. Each distinct letter gives me a direction perpendicular to all the others, so I need at least that many dimensions. And they suffice. I can get from A to any pin using just those directions.</p>
+ <p>That settles how many dimensions I need to <em>draw</em> the wire. How many do I need to turn it over?</p>
+ <button data-code="3T-MIRROR">Turn the elbow over</button></details></section>
+ <section><details><summary>What’s holding the long link still?</summary>
+ <p>You might suppose that a link that reaches from one wall to the other is stuck. I did my best to give you that impression.</p>
+ <p>In <em>From wall to wall</em>, start at A. To get to B I go two steps along X, one along Y and one along Z.</p>
+ <p>If I turn about B, where could I put the two steps? B is in the middle in both Y and Z. If I turn about A instead, one of my three directions turns negative. And A is in the corner.</p>
+ <p>Now take off the last link. The new B is on the Z− wall. Where can I put my two steps now?</p>
+ <button data-code="3B-SPAN">From wall to wall</button><button data-code="3B-HINGE">Back across</button></details></section>
+ <section><details><summary>When does a bend matter?</summary>
+ <p>Put the wire in the smallest box that will hold it, with the sides of the box parallel to the axes. Nail the ends in place in the box. Now rearrange the bends inside it, taking care to touch all the same walls.</p>
+ <p>If you tell me the box and the two ends, I can tell you which turns fit. A quarter turn takes a box to a box. If the box sticks out, so does some pin.</p>
+ <p>I’m assuming, of course, that nobody’s made off with any of the sockets.</p>
+ <button data-code="3B-NEAR">Mind the gap</button><button data-code="3B-FAR">Just one bend</button></details></section>
+ <section><details><summary>How are you counting solutions?</summary>
+ <p>Write down where all the pins are after each turn. If we get the same list, I count our solutions as the same, even if you and I pressed different buttons.</p>
+ <p>In <em>Five links</em>, turn counterclockwise about B in XZ. Now turn clockwise about B in YZ. Undo that last turn, change ends and try it again. Which pin landed somewhere different?</p>
+ <p>A and B had the same Y and Z coordinates. As far as a turn in YZ was concerned, I’d given you the same pivot twice.</p>
+ <button data-code="3B-OPEN">Five links</button></details></section>
+ <section><details><summary>Why does another dimension help?</summary>
+  <p>Draw an elbow on a sheet of paper. I turn the paper over. Can you get the elbow to the same place, with the same ends, by sliding and turning it on the desk?</p>
+  <p>I reversed one direction along the desk. I also reversed the direction perpendicular to the desk. The elbow had no thickness, so who’s to know?</p>
+  <p>The same trick works on a staircase in three dimensions, provided you can find a fourth direction perpendicular to the other three.</p>
+  <button data-code="4T-MIRROR">The other hand</button><button data-code="5T-MIRROR">One link reversed</button>
+ </details></section>
+ <section><details><summary>Why only four out of five?</summary>
+  <p>A half turn in XY reverses X and Y. A half turn in ZW takes care of Z and W. Can I get V into the bargain by some more ingenious sequence of turns?</p>
+  <p>Each of my five links points along a different axis. To reverse all five links I’d have to reverse all five axes.</p>
+  <p>Every turn preserves orientation. Reversing all five directions changes it. In the language of matrices, each quarter turn has determinant 1, and the map I want has determinant −1.</p>
+  <p>Moving the pivot won’t help. Subtract the position of one pin from that of the next and the translation disappears.</p>
+  <button data-code="4B-REVERSE">Inside out</button><button data-code="5B-EVEN">Four out of five</button>
+ </details></section>
+ <section><details><summary>How did I make the last wire in each chapter?</summary>
+  <p>Take one step along each axis. Now go one step the other way along each of the same axes, in the same order, stopping one step short. Where have you ended up?</p>
+  <p>You’re next door to where you started. Supply the missing link from B to A in your imagination. To see where the ends can go in one turn, you need only watch that one link. Of course the rest of the wire still has to fit.</p>
+  <button data-code="2B-OPEN">Almost a square</button><button data-code="5B-OPEN">Nine links</button>
+ </details></section>
+
+ <div id="notesExtras"></div>
+</article>
+<article id="comparison" hidden>
+ <h3 id="reviewTitle"></h3>
+ <p id="reviewQuestion"></p>
+ <div class="choice" id="variants"><button id="optionA"></button><button id="optionB"></button></div>
+ <section class="inset">
+  <div class="row" id="reviewLegend"><b id="reviewAxes"></b><span id="reviewCount"></span></div>
+  <svg id="reviewBoard" role="img" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="wireline" id="reviewWire"></div>
+ </section>
+ <div class="choice" id="frames"><button>Start</button><button>First turn</button><button>Both turns</button></div>
+ <p id="observation" aria-live="polite"></p>
+ <button class="primary" id="socket"></button>
+ <button class="primary" id="editCopy">Edit in Workshop →</button>
+ <button class="accent primary" id="doneReview">Back to the puzzle</button>
+</article>
+<article id="finish" hidden>
+ <h3 id="total"></h3><p class="aside" id="courseScore" hidden></p>
+<div class="choice" id="chapters" role="group" aria-label="Choose a chapter"></div>
+ <p id="totalText"></p>
+ <button class="primary accent" id="afterCourse"></button>
+ <details id="series"><summary>Play a series across dimensions</summary><div id="seriesMenu"></div></details>
+ <div id="results"></div>
+ <button class="primary" id="returnCourse">Back to the board</button>
+</article>
+
+<article id="drawSheet" hidden>
+ <div id="drawDims" class="choice" role="group" aria-label="Dimension">
+  <button data-dim="2">2D</button><button data-dim="3">3D</button><button data-dim="4">4D</button><button data-dim="5">5D</button>
+ </div>
+ <div id="packFacts"><b id="packSpan"></b><span id="solvedCount"></span></div>
+ <section class="chooser">
+   <div class="row"><h3>Mixed</h3><button id="clearMix">Clear filters</button></div>
+   <label>Wire<select id="fFamily"></select></label>
+   <label>Problem<select id="fTask"></select></label>
+   <label>Length<select id="fLength"></select></label>
+   <p id="kindHint" class="aside"></p>
+   <button class="accent primary" id="dealMixed">Draw a puzzle →</button>
+   <p id="available" aria-live="polite"></p>
+ </section>
+ <button id="continueDraw" class="primary"></button>
+ <button id="tour" class="primary">Play in order →</button>
+ <details id="drawInfo"><summary>How do you choose?</summary>
+ <p>In Mixed, I go once round the available families before coming back to any of them. Within a family I vary the wire and what you need to do with it. When a pack runs out you can keep drawing.</p>
+ <p>Length counts turns in a shortest solution. A puzzle can answer to several descriptions.</p>
+ <div id="terms"></div>
+ <p>Tap a title to pick a puzzle by name. Next then follows the numbered order. The first twelve in 3D come in pairs.</p>
+ </details>
+</article>
+
+<article id="transfer" hidden>
+ <h3 id="experiment"></h3>
+ <div id="tryOptions" class="choice"></div>
+ <p id="changeText"></p>
+ <section class="inset">
+   <div class="row"><strong id="changeAxes"></strong><span id="whichStep"></span></div>
+   <svg id="tryBoard" role="img" xmlns="http://www.w3.org/2000/svg"></svg>
+   <div id="changeStrip" class="wireline"></div>
+ </section>
+ <div id="predict"><p>Will your solution still work, turn for turn?</p>
+  <div class="choice"><button id="guessYes">Yes</button><button id="guessNo">No</button></div>
+ </div>
+ <div id="replayPanel" hidden>
+   <div class="row"><button id="priorMove" aria-label="Previous turn">‹</button><b id="changeMove"></b><button id="nextMove" aria-label="Next turn">›</button></div>
+   <p id="diagnosis" aria-live="polite"></p>
+ </div>
+ <button class="primary accent" id="tryOther"></button>
+ <button class="primary" id="doneTest">Back to my solution</button>
+</article>
+
+</dialog>
+<!-- QUARTER TURNS | READING AND PLAY
+  Help, Wire notes and the headings above are editable HTML. The JSON below
+  supplies the sequences, comparison captions, demonstration and filters.
+  Keep the order of the captions in each diagram. -->
+<script id="qt-words" type="application/json">
+{
+  "sequences": [
+    {
+      "title": "The long flip",
+      "ids": [
+        "3C-FLIP",
+        "4C-FLIP",
+        "5C-FLIP"
+      ]
+    },
+    {
+      "title": "Nearly closed",
+      "ids": [
+        "2B-OPEN",
+        "3B-OPEN",
+        "4B-OPEN",
+        "5B-OPEN"
+      ]
+    },
+    {
+      "title": "Reflections",
+      "ids": [
+        "3T-MIRROR",
+        "4T-MIRROR",
+        "5T-MIRROR"
+      ]
+    }
+  ],
+  "extras": {
+    "3T-MIRROR": {
+      "button": "See a half turn",
+      "title": "Where did A go?",
+      "question": "Halfway round, where is A? Switch views to check.",
+      "options": [
+        "XY · face on",
+        "XZ · edge on"
+      ]
+    },
+    "3B-SPAN": {
+      "button": "Take off the last link",
+      "title": "From wall to wall",
+      "question": "If you take off the last link, pin 2 becomes B. Can you turn clockwise about B in XZ?",
+      "options": [
+        "Three links",
+        "Two links"
+      ]
+    },
+    "3B-FAR": {
+      "button": "Compare the two wires",
+      "title": "Just one bend",
+      "question": "Why does the two-turn solution to Mind the gap fail here?",
+      "options": [
+        "Mind the gap",
+        "Just one bend"
+      ]
+    }
+  },
+  "familyName": {
+    "straight": "One link",
+    "elbow": "Elbows",
+    "spare": "A spare direction",
+    "stairs": "Staircases",
+    "span": "Long links",
+    "walk": "A step back",
+    "unequal": "Unequal arms",
+    "loop": "Nearly closed"
+  },
+  "taskName": {
+    "P": "Change ends",
+    "M": "Misleading openings",
+    "X": "Every axis",
+    "R": "Retreats",
+    "L": "Leave a ring"
+  },
+  "lengthName": {
+    "S": "2–3 turns",
+    "M": "4–5 turns",
+    "L": "6–7 turns",
+    "XL": "8 or more turns"
+  },
+  "descriptions": {
+    "P": "Every shortest solution changes pivots at least twice. Only one or two positions after the first turn will do.",
+    "M": "Count the steps along the axes from each pin to its ring. If you make the sum as small as you can on your first turn, you’ve missed the shortest route.",
+    "X": "Every shortest solution uses all the axes. A turn in XY counts for both X and Y.",
+    "R": "Suppose I put the missing socket back. How many turns would you need from here? On every shortest route with the gap, that number has to go up at least once when you could have made it go down without undoing your last turn.",
+    "L": "A pin starts in its ring and has to leave on every shortest route. Sometimes a longer route will let it stay."
+  },
+  "observations": [
+    "",
+    "Pin 1 and B lie on the axis of rotation.",
+    "A has moved into the Z− pane.",
+    "A half turn about the Y axis reverses X and Z. All three pins started at Z = 0. In the XY plane, what you see is a reflection across the Y axis.",
+    "",
+    "",
+    "A would land one step above the board.",
+    "B is one step lower, so A just fits.",
+    "Where would pin 2 land if you turned counterclockwise about A in XZ?",
+    "There's no socket for pin 2.",
+    "Pin 2 lands in the socket you put back.",
+    "Pin 2 stays in the Y+ pane.",
+    "The whole wire has moved one step to the left and one step down."
+  ],
+  "hints": {
+    "seat": "Can you put {pin} straight into its ring?",
+    "leave": "What if you let {pin} leave its ring for a while?",
+    "pivot": "Which pins can you move without moving {end}?",
+    "plane": "Which turns are available in {plane}?",
+    "either": "Either end can be your next pivot. Try following {pin}.",
+    "hold": "Hold {end} still.",
+    "holdPlane": "Hold {end} still in {plane}.",
+    "put": "Can you put {pin} in its ring?",
+    "takeOut": "Can you move {pin} out of its ring?",
+    "relative": "Can you put {pin} {distance} {direction} {reference}?"
+  },
+  "demoTitle": [
+    "A turn in 2D",
+    "A turn in 3D"
+  ],
+  "demo": [
+    "B has gone from the right of A to just below it.",
+    "B was to the right of pin 1. Now it’s just below it. Why didn’t pin 1 move?",
+    "Hold A still and turn clockwise. Watch B.",
+    "Hold A still and turn clockwise in XY. In B’s pane, the green corners mark pin 1."
+  ],
+  "layers": [
+    "With all panes showing, the first coordinate above a pane gives its column and the second gives its row.",
+    "In 5D the third coordinate labels the whole layer. Tap a layer to enlarge it. Tap again to go back."
+  ],
+  "drawNote": [
+    "You kept A at home. Four turns is the best you can do that way. Let A leave its ring and you can do it in two."
+  ],
+  "comparison": [
+    "I’ve taken out the socket marked ×. Everything else stays put.",
+    "I’ve put the missing socket back. Same wire, same rings.",
+    "I’ve moved the wire and its rings one step in the {direction} {axis} direction.",
+    "I’ve moved pin 2 and its ring. Both ends start in the same places."
+  ],
+  "replayResult": {
+    "works": "Your {count} turns still work.",
+    "optimal": "That’s the minimum here.",
+    "unchanged": "The minimum is still {minimum}.",
+    "shorter": "Now you can do it in {minimum}.",
+    "longer": "The minimum here is {minimum}.",
+    "missed": "The wire fits but the pins miss their rings."
+  },
+  "progress": {
+    "session": "This tab only",
+    "automatic": "Saving automatically",
+    "sessionInfo": "Switch puzzles whenever you like. Your moves, best scores and views last until you close or reload this tab.",
+    "automaticInfo": "This browser remembers your moves, best scores and views. Come back here to pick up where you left off.",
+    "remember": "Remember on this device",
+    "replace": "Replace save…",
+    "removed": "Save removed. You can keep playing in this tab.",
+    "unavailable": "This browser won’t let me save your progress. You can keep playing in this tab.",
+    "unreadable": "I couldn’t read your save. Saving now will replace it with the progress in this tab.",
+    "failed": "I couldn’t save your latest changes. An earlier save may still be here. You can keep playing in this tab.",
+    "elsewhere": "Your save was removed elsewhere. Saving is off in this tab.",
+    "removeFailed": "I couldn’t remove the save. Saving is off in this tab. Try removing it again.",
+    "active": "{turns} so far",
+    "cannotOpen": "This saved puzzle cannot be opened. Check its code.",
+    "waiting": "Your changes are waiting to be saved. Keep this tab open.",
+    "conflict": "Another tab changed your save. Saving is off here. You can keep playing in this tab or reload the saved game.",
+    "reload": "Reload save…",
+    "reloadQuestion": "Reload the saved game? You’ll lose any unsaved moves in this tab.",
+    "reloadAction": "Reload save",
+    "replaceQuestion": "Replace the saved game in this browser with the progress in this tab?",
+    "replaceAction": "Replace save"
+  },
+  "codes": {
+    "resume": "You’ve made {turns} on this puzzle.",
+    "empty": "Enter a puzzle code or link.",
+    "unknown": "I don’t recognize that code. Check the letters, numbers and hyphens.",
+    "badLink": "I don’t recognize the puzzle code in that link.",
+    "cannotOpen": "That puzzle cannot be opened. Check the code.",
+    "manual": "Select the text below and copy it.",
+    "linkCopied": "Link copied.",
+    "codeCopied": "Code copied."
+  },
+  "drawHelp": {
+    "choose": "Choose any combination. Length is the fewest turns it takes to solve a puzzle.",
+    "bothAxes": "In 2D every turn uses both axes, so I leave this choice out."
+  }
+}
+</script>
+<!-- QUARTER TURNS | ENDLESS
+  Each row is a measured board. Edit the title, question, clue or closing
+  observation here. Recompute the data for a change of geometry. -->
+<script type="application/json" id="qt-deck">
+[
+{"code":"2D-01","title":"One pace","family":"straight","maneuver":"walk","size":4,"start":[0,1],"goal":[5,6],"gaps":[],"route":"BXY- AXY+","view":"AXY","shape":"1X","rank":1,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":["X"],"leave":[],"firsts":["BXY-"],"positions":24},
+{"code":"2D-02","title":"Two doors down","family":"elbow","maneuver":"walk","size":5,"start":[0,1,6],"goal":[2,3,8],"gaps":[],"route":"BXY+ AXY-","twins":["2D-14"],"view":"BXY","shape":"1X1Y","rank":2,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":["X"],"leave":[],"firsts":["BXY+"],"positions":16},
+{"code":"2D-03","title":"Broadside","family":"span","maneuver":"swing","size":5,"start":[0,2,7,5],"goal":[2,12,11,1],"gaps":[],"route":"BXY+ AXY- BXY+ AXY+ BXY- BXY- AXY+","twins":["2D-15"],"view":"BXY","shape":"2X1Y-2X","rank":2,"minimum":7,"open":7,"ways":1,"buttons":1,"switches":5,"tasks":["P","X"],"leave":[],"firsts":["BXY+"],"positions":24},
+{"code":"2D-04","title":"The zigzag","family":"walk","maneuver":"flip","size":5,"start":[0,1,6,5,10],"goal":[12,11,6,7,2],"gaps":[],"route":"BXY+ AXY+","view":"BXY","shape":"1X1Y-1X1Y","rank":2,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":["X","L"],"leave":[{"pin":2,"held":null}],"firsts":["BXY+"],"positions":8},
+{"code":"2D-05","title":"The inward turn","family":"unequal","maneuver":"excursion","size":5,"start":[0,2,12,11,6],"goal":[4,14,12,7,8],"gaps":[],"route":"BXY+ AXY- BXY+","twins":["2D-17"],"view":"BXY","shape":"2X2Y-1X-1Y","rank":2,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X","L"],"leave":[{"pin":2,"held":null}],"firsts":["BXY+"],"positions":16},
+{"code":"2D-06","title":"A narrow loop","family":"loop","maneuver":"flip","size":5,"start":[6,7,17,16,11],"goal":[16,15,5,6,11],"gaps":[],"route":"BXY+ BXY+","twins":["2D-18"],"view":"AXY","shape":"1X2Y-1X-1Y","rank":2,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":["X"],"leave":[],"firsts":["BXY+","BXY-"],"positions":20},
+{"code":"2D-07","title":"Long strides","family":"straight","maneuver":"cross","size":5,"start":[0,2],"goal":[24,14],"gaps":[],"route":"BXY- AXY+ BXY-","view":"AXY","shape":"2X","rank":1,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["BXY-"],"positions":12},
+{"code":"2D-08","title":"Up the edge","family":"elbow","maneuver":"reach","size":5,"start":[0,1,6],"goal":[20,15,16],"gaps":[],"route":"BXY- AXY+ BXY-","twins":["2D-20"],"view":"BXY","shape":"1X1Y","rank":2,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["BXY-"],"positions":16},
+{"code":"2D-09","title":"From the left","family":"span","maneuver":"reach","size":5,"start":[0,2,7,5],"goal":[16,18,23,21],"gaps":[],"route":"BXY+ AXY- BXY+ AXY- BXY- AXY+","twins":["2D-21"],"view":"BXY","shape":"2X1Y-2X","rank":2,"minimum":6,"open":6,"ways":1,"buttons":1,"switches":5,"tasks":["P","X"],"leave":[],"firsts":["BXY+"],"positions":24},
+{"code":"2D-10","title":"Three sides up","family":"walk","maneuver":"walk","size":3,"start":[0,1,4,3],"goal":[4,5,8,7],"gaps":[],"route":"BXY+ AXY-","view":"BXY","shape":"1X1Y-1X","rank":2,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":["X"],"leave":[],"firsts":["BXY+"],"positions":8},
+{"code":"2D-11","title":"A square spiral","family":"unequal","maneuver":"excursion","size":5,"start":[0,2,12,11,6],"goal":[22,20,10,11,16],"gaps":[],"route":"BXY+ BXY+ AXY- BXY+","twins":["2D-23"],"view":"BXY","shape":"2X2Y-1X-1Y","rank":2,"minimum":4,"open":4,"ways":4,"buttons":4,"switches":2,"tasks":["P","X","L"],"leave":[{"pin":3,"held":null}],"firsts":["BXY+","BXY-"],"positions":16},
+{"code":"2D-12","title":"One small opening","family":"loop","maneuver":"cross","size":5,"start":[6,7,17,16,11],"goal":[22,17,19,24,23],"gaps":[],"route":"BXY+ AXY- BXY+ BXY+ AXY+","twins":["2D-24"],"view":"AXY","shape":"1X2Y-1X-1Y","rank":2,"minimum":5,"open":5,"ways":4,"buttons":4,"switches":3,"tasks":["P","X"],"leave":[],"firsts":["BXY+","BXY-"],"positions":20},
+{"code":"2D-13","title":"Corner to corner","family":"straight","maneuver":"cross","size":4,"start":[0,1],"goal":[15,11],"gaps":[],"route":"BXY- AXY+ BXY- AXY+ BXY-","view":"AXY","shape":"1X","rank":1,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":4,"tasks":["P","X"],"leave":[],"firsts":["BXY-"],"positions":24},
+{"code":"2D-14","title":"The long way home","family":"elbow","maneuver":"detour","size":5,"start":[0,1,6],"goal":[2,3,8],"gaps":[7],"route":"BXY- BXY- AXY- AXY- BXY+ AXY+ BXY- BXY-","twins":["2D-02"],"view":"BXY","shape":"1X1Y","rank":2,"minimum":8,"open":2,"ways":2,"buttons":2,"switches":4,"tasks":["P","X"],"leave":[],"firsts":["BXY-"],"positions":14},
+{"code":"2D-15","title":"A little clearance","family":"span","maneuver":"exchange","size":5,"start":[1,3,8,6],"goal":[3,13,12,2],"gaps":[],"route":"BXY+ AXY+ BXY-","twins":["2D-03"],"view":"AXY","shape":"2X1Y-2X","rank":2,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["BXY+"],"positions":24},
+{"code":"2D-16","title":"Up the stairs","family":"walk","maneuver":"cross","size":5,"start":[0,1,6,5,10],"goal":[24,23,18,19,14],"gaps":[],"route":"BXY+ AXY+ AXY+ BXY-","view":"BXY","shape":"1X1Y-1X1Y","rank":2,"minimum":4,"open":4,"ways":2,"buttons":2,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["BXY+"],"positions":8},
+{"code":"2D-17","title":"Past the post","family":"unequal","maneuver":"detour","size":5,"start":[0,2,12,11,6],"goal":[4,14,12,7,8],"gaps":[5],"route":"BXY- BXY- AXY+ BXY+ BXY+","twins":["2D-05"],"view":"BXY","shape":"2X2Y-1X-1Y","rank":2,"minimum":5,"open":3,"ways":2,"buttons":2,"switches":2,"tasks":["P","X","L"],"leave":[{"pin":2,"held":null}],"firsts":["BXY-"],"positions":15},
+{"code":"2D-18","title":"Eviction","family":"loop","maneuver":"excursion","size":5,"start":[6,7,17,16,11],"goal":[16,15,5,6,11],"gaps":[10],"route":"AXY- BXY- AXY+ AXY+ BXY- AXY-","twins":["2D-06"],"view":"AXY","shape":"1X2Y-1X-1Y","rank":2,"minimum":6,"open":2,"ways":1,"buttons":1,"switches":4,"tasks":["P","X","L"],"leave":[{"pin":4,"held":null}],"firsts":["AXY-"],"positions":17},
+{"code":"2D-19","title":"The other wall","family":"straight","maneuver":"exchange","size":5,"start":[0,2],"goal":[24,22],"gaps":[],"route":"BXY- AXY+ AXY+ BXY+","view":"AXY","shape":"2X","rank":1,"minimum":4,"open":4,"ways":4,"buttons":4,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["AXY+","BXY-"],"positions":12},
+{"code":"2D-20","title":"The missing rung","family":"elbow","maneuver":"retreat","size":5,"start":[0,1,6],"goal":[20,15,16],"gaps":[11],"route":"BXY+ AXY- BXY- AXY+ AXY+ BXY+ BXY+","twins":["2D-08"],"view":"BXY","shape":"1X1Y","rank":2,"minimum":7,"open":3,"ways":2,"buttons":2,"switches":4,"tasks":["P","M","X","R"],"leave":[],"firsts":["BXY+"],"positions":14},
+{"code":"2D-21","title":"From the middle","family":"span","maneuver":"reach","size":5,"start":[1,3,8,6],"goal":[17,19,24,22],"gaps":[],"route":"BXY+ AXY- BXY+ BXY+ AXY+ AXY+","twins":["2D-09"],"view":"AXY","shape":"2X1Y-2X","rank":2,"minimum":6,"open":6,"ways":2,"buttons":2,"switches":3,"tasks":["P","X"],"leave":[],"firsts":["BXY+"],"positions":24},
+{"code":"2D-22","title":"Round the block","family":"walk","maneuver":"excursion","size":3,"start":[0,1,4,3],"goal":[2,5,4,1],"gaps":[],"route":"BXY+ AXY+ BXY-","view":"BXY","shape":"1X1Y-1X","rank":2,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X","L"],"leave":[{"pin":2,"held":null}],"firsts":["BXY+"],"positions":8},
+{"code":"2D-23","title":"Three ways fewer","family":"unequal","maneuver":"detour","size":5,"start":[0,2,12,11,6],"goal":[22,20,10,11,16],"gaps":[15],"route":"BXY- AXY+ BXY- BXY-","twins":["2D-11"],"view":"BXY","shape":"2X2Y-1X-1Y","rank":2,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","X","L"],"leave":[{"pin":3,"held":null}],"firsts":["BXY-"],"positions":15},
+{"code":"2D-24","title":"One less foothold","family":"loop","maneuver":"retreat","size":5,"start":[6,7,17,16,11],"goal":[22,17,19,24,23],"gaps":[15],"route":"AXY- BXY- AXY+ AXY+ BXY+ BXY+ AXY+","twins":["2D-12"],"view":"BXY","shape":"1X2Y-1X-1Y","rank":2,"minimum":7,"open":5,"ways":3,"buttons":3,"switches":4,"tasks":["P","X","R"],"leave":[],"firsts":["AXY-"],"positions":17},
+{"code":"3D-01","title":"On the floor","start":[0,1,4],"goal":[2,1,4],"size":3,"gaps":[],"shape":"1X1Y","rank":2,"view":"BXY","family":"spare","maneuver":"flip","ask":"I’ve put the elbow on the floor. Can you still turn it over?","clue":"A can go up. It can’t go down. Which way should you look to see that?","after":"There are two ways round, but one of them goes through the floor.","minimum":2,"open":2,"ways":1,"switches":0,"tasks":[],"leave":[],"route":"BXZ- BXZ-","firsts":["BXZ-"],"positions":144,"buttons":1,"twins":["3D-13"],"mixed":"Turn the elbow over. What does the floor prevent you from doing?"},
+{"code":"3D-02","title":"Two reversals","start":[0,1,4,13],"goal":[20,19,22,13],"size":3,"gaps":[],"shape":"1X1Y1Z","rank":3,"view":"BXY","family":"stairs","maneuver":"flip","ask":"Reverse the first and last links. The middle one can stay as it is.","clue":"Which direction can you look along and see both links that need to turn?","after":"A half turn in XZ reverses X and Z. It leaves Y alone.","minimum":2,"open":2,"ways":2,"switches":0,"tasks":["M"],"leave":[],"route":"BXZ+ BXZ+","firsts":["BXZ+","BXZ-"],"positions":24,"buttons":2},
+{"code":"3D-03","title":"Out and back","start":[0,1,4,13],"goal":[2,1,10,13],"size":3,"gaps":[],"shape":"1X1Y1Z","rank":3,"view":"BYZ","family":"stairs","maneuver":"excursion","ask":"B is in the middle. Pin 1 is in its ring. Can they both stay put?","clue":"What would happen to B if you tried to turn the wire about A?","after":"Pin 1 has to leave its ring. There’s no way to keep it there, however many turns you allow.","minimum":3,"open":3,"ways":16,"switches":0,"tasks":["X","L"],"leave":[{"pin":1,"held":null}],"route":"BXY+ BXY+ BYZ-","firsts":["BXY+","BXY-","BXZ+","BXZ-","BYZ+","BYZ-"],"positions":24,"buttons":16},
+{"code":"3D-04","title":"One socket over","start":[1,2,5,14],"goal":[19,18,21,12],"size":3,"gaps":[],"shape":"1X1Y1Z","rank":3,"view":"BYZ","family":"stairs","maneuver":"exchange","ask":"I’ve moved the staircase one pane to the right. Which end can you turn about now?","clue":"If both ends have to move in two turns, how many turns can each have?","after":"Moving B away from the middle gave A a turn at being the pivot.","minimum":2,"open":2,"ways":2,"switches":1,"tasks":[],"leave":[],"route":"AXZ+ BXZ+","firsts":["AXZ+","BXZ-"],"positions":24,"buttons":2,"mixed":"A starts in the middle of an edge. Can you turn about either end?"},
+{"code":"3D-05","title":"Across the room","start":[0,2,5,14,11],"goal":[12,14,11,2,5],"size":3,"gaps":[],"shape":"2X1Y1Z-1Y","rank":3,"view":"BYZ","family":"span","maneuver":"exchange","ask":"The wire runs the full width of the board. Watch the hook at the far end.","clue":"Look along the long link. A starts in a corner of its pane. How would you bring it to the center?","after":"There are eight positions for this wire. In every one the long link still points along X.","minimum":2,"open":2,"ways":1,"switches":1,"tasks":[],"leave":[],"route":"BYZ+ AYZ+","firsts":["BYZ+"],"positions":8,"buttons":1},
+{"code":"3D-06","title":"Double back","start":[1,2,5,3,12,9],"goal":[11,2,1,19,22,23],"size":3,"gaps":[],"shape":"1X1Y-2X1Z-1Y","rank":3,"view":"BYZ","family":"span","maneuver":"swing","ask":"Here’s another link that reaches from wall to wall. This one needs to stand on end.","clue":"Find a way to bring A to the middle. Now look at the long link in XZ.","after":"A can swing the long link. Even pin 1, already in its ring at the start, has to go along for the ride.","minimum":4,"open":4,"ways":3,"switches":2,"tasks":["P","X","L"],"leave":[{"pin":1,"held":null}],"route":"BYZ+ AXZ- AXY+ BXY+","firsts":["BYZ+"],"positions":48,"buttons":3,"mixed":"The link from 2 to 3 spans the board. Stand it on end."},
+{"code":"3D-07","title":"Take a walk","start":[13,14,17,26,25],"goal":[3,4,7,16,15],"size":3,"gaps":[],"shape":"1X1Y1Z-1X","rank":3,"view":"AXZ","family":"walk","maneuver":"walk","ask":"Move every pin one step left and one step down in XZ.","clue":"Which end can you put into its ring in one turn? Leave it there for the next one.","after":"Two turns, one about each end. Remember which way you went.","minimum":2,"open":2,"ways":1,"switches":1,"tasks":["M"],"leave":[],"route":"AXZ+ BXZ-","firsts":["AXZ+"],"positions":96,"buttons":1,"twins":["3D-08"]},
+{"code":"3D-08","title":"An inside job","start":[13,14,23,26,25],"goal":[3,4,13,16,15],"size":3,"gaps":[],"shape":"1X1Y1Z-1X","rank":3,"view":"AXZ","family":"walk","maneuver":"walk","ask":"I’ve moved one bend. Can you take the whole wire one step left and one down in XZ?","clue":"Never mind the bends for a moment. Which end is one turn from home?","after":"I can move pin 2 without changing the box the wire fits in, or the ends I turn it about. The same walk works.","minimum":2,"open":2,"ways":1,"switches":1,"tasks":["M"],"leave":[],"route":"AXZ+ BXZ-","firsts":["AXZ+"],"positions":96,"buttons":1,"twins":["3D-07","3D-19"],"mixed":"Move every pin one step left and one step down in XZ."},
+{"code":"3D-09","title":"Three lengths","start":[0,3,13,38],"goal":[80,95,97,72],"size":5,"gaps":[],"shape":"3X2Y1Z","rank":3,"view":"BXZ","family":"unequal","maneuver":"reach","ask":"The long link starts at a corner. Find room for it on the far side.","clue":"Follow the shortest link first. Can you bring the long one along without tipping it?","after":"Five turns, and just one way to do it. What would you gain by starting one place to the right?","minimum":5,"open":5,"ways":1,"switches":1,"tasks":["X"],"leave":[],"route":"BYZ- AYZ+ AXZ- AXY- AYZ+","firsts":["BYZ-"],"positions":96,"buttons":1,"twins":["3D-10","3D-21"]},
+{"code":"3D-10","title":"A little latitude","start":[1,4,14,39],"goal":[81,96,98,73],"size":5,"gaps":[],"shape":"3X2Y1Z","rank":3,"view":"BXZ","family":"unequal","maneuver":"reach","ask":"I’ve moved both the wire and its rings one place to the right. Did that help?","clue":"Let B have the first turn. Then see how much room A has.","after":"You can get there in three turns. One place to the left you’d need five. The extra room gives you 120 positions instead of 96.","minimum":3,"open":3,"ways":1,"switches":1,"tasks":["X"],"leave":[],"route":"BYZ- AXY+ AXZ+","firsts":["BYZ-"],"positions":120,"buttons":1,"twins":["3D-09","3D-22"],"mixed":"I’ve left a little room to the left of A. How much do you need?"},
+{"code":"3D-11","title":"Close to home","start":[0,1,4,13,12,9],"goal":[2,11,14,13,4,1],"size":3,"gaps":[],"shape":"1X1Y1Z-1X-1Y","rank":3,"view":"BYZ","family":"loop","maneuver":"excursion","ask":"The ends of this wire are neighbors. Pin 3 is home already. How long can it stay there?","clue":"Look along Y. You can do the whole thing in a single plane.","after":"Three turns in XZ suffice. Pin 3 has to go out and come back.","minimum":3,"open":3,"ways":1,"switches":2,"tasks":["P","L"],"leave":[{"pin":3,"held":null}],"route":"BXZ+ AXZ+ BXZ-","firsts":["BXZ+"],"positions":96,"buttons":1,"twins":["3D-23"]},
+{"code":"3D-12","title":"The far corner","start":[0,1,4,13,12,9],"goal":[26,25,16,13,14,23],"size":3,"gaps":[],"shape":"1X1Y1Z-1X-1Y","rank":3,"view":"BXZ","family":"loop","maneuver":"cross","ask":"Same wire. This time take A to the opposite corner.","clue":"Think about walking. Which end do you want to put in its ring on the next to last turn?","after":"There are 176 shortest paths to this corner. I doubt I’d have guessed that from the two turns available at the outset.","minimum":7,"open":7,"ways":176,"switches":4,"tasks":["P","X","L"],"leave":[{"pin":3,"held":null}],"route":"BXZ+ AXY- AXZ+ AXZ+ BXY+ AXZ- BYZ+","firsts":["BXZ+","BYZ+"],"positions":96,"buttons":358,"twins":["3D-24"],"mixed":"Take A to the opposite corner. Where will B have to go?"},
+{"code":"3D-13","title":"A hole upstairs","start":[0,1,4],"goal":[2,1,4],"size":3,"gaps":[10],"shape":"1X1Y","rank":2,"view":"BXY","family":"spare","maneuver":"detour","ask":"Turn the elbow over again. I’ve taken out one socket.","clue":"Where would A land halfway round? You may have to move pin 1 as well.","after":"Pin 1 has to leave its ring. The missing socket costs two turns.","minimum":4,"open":2,"ways":12,"switches":0,"tasks":["X","L"],"leave":[{"pin":1,"held":null}],"route":"BXY+ BXY+ BYZ+ BYZ+","firsts":["BXY+","BXY-","BYZ-"],"positions":112,"buttons":12,"twins":["3D-01"],"mixed":"Turn the elbow over. I’ve taken out one socket."},
+{"code":"3D-14","title":"Stay if you like","start":[9,10,13,22],"goal":[9,12,21,22],"size":3,"gaps":[0],"shape":"1X1Y1Z","rank":3,"view":"BXY","family":"stairs","maneuver":"excursion","ask":"Both ends are in their rings. How much would you pay to leave A in place?","clue":"Which end can you safely use as a pivot twice? Check the × before you commit.","after":"Two turns if A leaves its ring. Four if you insist on keeping it there. You can try the longer route with Reset.","minimum":2,"open":2,"ways":2,"switches":0,"tasks":["M","X","L"],"leave":[{"pin":0,"held":4}],"route":"BXY+ BXZ-","firsts":["BXY+","BYZ+"],"positions":23,"buttons":2},
+{"code":"3D-15","title":"One link","start":[0,1],"goal":[26,25],"size":3,"gaps":[13],"shape":"1X","rank":1,"view":"AXY","family":"spare","maneuver":"cross","ask":"I’ve taken all the bends out. Take this little wire to the opposite corner.","clue":"Every turn moves just one end. How soon can you change ends?","after":"With the middle socket gone the shortest walk takes six turns. You have to change ends every time.","minimum":6,"open":5,"ways":4,"switches":5,"tasks":["X"],"leave":[],"route":"AXY+ BYZ- AYZ+ BXY+ AXZ- BXZ+","firsts":["AXY+","AXZ+","BXY-","BXZ-"],"positions":48,"buttons":4},
+{"code":"3D-16","title":"Three sides","start":[0,1,4,3],"goal":[18,19,10,9],"size":3,"gaps":[12],"shape":"1X1Y-1X","rank":2,"view":"BXY","family":"spare","maneuver":"detour","ask":"Here are three sides of a square. Try to get them past the missing socket.","clue":"You can put two pins straight into their rings. What will that cost you?","after":"There’s a five-turn solution. Every turn uses a different pivot from the last.","minimum":5,"open":3,"ways":1,"switches":4,"tasks":["P","M","X","R"],"leave":[],"route":"BXY+ AXZ- BYZ- AXY+ BXZ+","firsts":["BXY+"],"positions":112,"buttons":1},
+{"code":"3D-17","title":"The long way up","start":[0,1,7,16,13,12],"goal":[20,23,5,4,13,10],"size":3,"gaps":[9],"shape":"1X2Y1Z-1Y-1X","rank":3,"view":"BYZ","family":"span","maneuver":"swing","ask":"Stand the long link on end. Pin 4 would rather stay home.","clue":"The long link fits. Where will pin 4 land?","after":"Pin 4 has to come out. The gap just beside B’s ring costs two turns.","minimum":6,"open":4,"ways":1,"switches":4,"tasks":["P","M","X","R","L"],"leave":[{"pin":4,"held":null}],"route":"BXZ+ AXZ- BXY+ AYZ+ BYZ- BXZ+","firsts":["BXZ+"],"positions":34,"buttons":1},
+{"code":"3D-18","title":"No middle","start":[16,17,25,24,8,9],"goal":[21,17,49,53,54,50],"size":4,"gaps":[22],"shape":"1X2Y-1X1Z1X","rank":3,"view":"AYZ","family":"span","maneuver":"swing","ask":"Four sockets along each edge. Where would you put the center of the board?","clue":"Use the numbers above the panes. The two middle panes are 2 and 3.","after":"Six turns. Pin 1 has to leave its ring, and every shortest route involves all three axes.","minimum":6,"open":4,"ways":1,"switches":3,"tasks":["P","M","X","R","L"],"leave":[{"pin":1,"held":null}],"route":"BXZ- AXZ+ BXY- BYZ+ AYZ- AXZ+","firsts":["BXZ-"],"positions":180,"buttons":1},
+{"code":"3D-19","title":"One absent socket","start":[13,14,23,26,25],"goal":[3,4,13,16,15],"size":3,"gaps":[21],"shape":"1X1Y1Z-1X","rank":3,"view":"AXZ","family":"walk","maneuver":"detour","ask":"One step left and one down in XZ. I’ve put a gap in your way.","clue":"Try putting B straight into its ring in XZ. Which pin objects?","after":"Pin 2 would land on the ×. There are two ways to get round it in four turns.","minimum":4,"open":2,"ways":2,"switches":2,"tasks":["P","M","X"],"leave":[],"route":"AYZ+ AXZ+ BXZ- AYZ-","firsts":["AYZ+","AYZ-"],"positions":78,"buttons":2,"twins":["3D-08"],"mixed":"Take a step left and down in XZ. Which pin has to dodge the ×?"},
+{"code":"3D-20","title":"One more bend","start":[0,1,4,13,12,9,10],"goal":[4,3,12,15,16,7,6],"size":3,"gaps":[14],"shape":"1X1Y1Z-1X-1Y1X","rank":3,"view":"BXZ","family":"walk","maneuver":"exchange","ask":"Six links. Follow the last one from pin 5 to B.","clue":"Can you turn the wire without moving either end of the last link?","after":"The gap costs two turns. You can get there in five with a single change of pivot.","minimum":5,"open":3,"ways":3,"switches":1,"tasks":["M","X"],"leave":[],"route":"BYZ+ BXZ+ AXY- AYZ+ AXY-","firsts":["BYZ+"],"positions":48,"buttons":3},
+{"code":"3D-21","title":"A step away","start":[0,3,13,38],"goal":[80,95,97,72],"size":5,"gaps":[2],"shape":"3X2Y1Z","rank":3,"view":"BXZ","family":"unequal","maneuver":"detour","ask":"The long link starts in the corner again. Do you see the gap underneath it?","clue":"The wire can lie across the ×. Find out which pin would like to land there later.","after":"The gap costs two turns. Even on the quickest route there comes a point when you have to move farther from the goal, measured on the intact board.","minimum":7,"open":5,"ways":2,"switches":4,"tasks":["P","X","R"],"leave":[],"route":"BYZ- AYZ+ BXZ+ AXY+ AYZ- BXZ+ BXZ+","firsts":["BYZ-"],"positions":92,"buttons":2,"twins":["3D-09"],"mixed":"The wire starts right across a missing socket. Is that a problem?"},
+{"code":"3D-22","title":"Borrowed room","start":[1,4,14,39],"goal":[81,96,98,73],"size":5,"gaps":[45],"shape":"3X2Y1Z","rank":3,"view":"BXZ","family":"unequal","maneuver":"reach","ask":"There’s a little room to the left of A. Which pin will miss the missing socket?","clue":"Can you bring one end home without tipping the long link?","after":"Five turns. With the socket back in place you’d need only three.","minimum":5,"open":3,"ways":1,"switches":1,"tasks":["X"],"leave":[],"route":"BYZ- AYZ+ AXZ- AXY- AYZ+","firsts":["BYZ-"],"positions":117,"buttons":1,"twins":["3D-10"],"mixed":"Which pin will miss the missing socket?"},
+{"code":"3D-23","title":"The short walk","start":[0,1,4,13,12,9],"goal":[2,11,14,13,4,1],"size":3,"gaps":[3],"shape":"1X1Y1Z-1X-1Y","rank":3,"view":"BYZ","family":"loop","maneuver":"detour","ask":"Once again, pin 3 starts in its ring. Can you still get there in three turns?","clue":"Which way out of the corner brings pin 1 to the middle?","after":"Five turns, changing ends every time. There’s only one shortest route.","minimum":5,"open":3,"ways":1,"switches":4,"tasks":["P","M","X","R","L"],"leave":[{"pin":3,"held":null}],"route":"BYZ+ AXY+ BXZ+ AYZ+ BXY-","firsts":["BYZ+"],"positions":76,"buttons":1,"twins":["3D-11"],"mixed":"Pin 3 is in its ring. Can it stay there?"},
+{"code":"3D-24","title":"One way out","start":[0,1,4,13,12,9],"goal":[26,25,16,13,14,23],"size":3,"gaps":[18],"shape":"1X1Y1Z-1X-1Y","rank":3,"view":"BXZ","family":"loop","maneuver":"cross","ask":"Back to the opposite corner. I’ve taken one of your first turns away.","clue":"Before you move, find out which way out of the corner is blocked.","after":"The missing socket leaves 49 of the original 176 shortest paths. Sometimes a missing socket costs no turns at all.","minimum":7,"open":7,"ways":49,"switches":4,"tasks":["P","X","L"],"leave":[{"pin":3,"held":null}],"route":"BXZ+ AXY- AXZ- AXZ- BXY+ AXZ- BYZ+","firsts":["BXZ+"],"positions":87,"buttons":102,"twins":["3D-12"],"mixed":"Take A to the opposite corner. How many ways out can you see?"},
+{"code":"3D-25","title":"One short link","family":"spare","maneuver":"cross","size":3,"start":[0,1],"goal":[14,5],"gaps":[],"route":"BXY- AXY+ BXZ-","twins":["3D-49"],"view":"AXY","shape":"1X","rank":1,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["BXY-"],"positions":54},
+{"code":"3D-26","title":"The far edge","family":"stairs","maneuver":"swing","size":3,"start":[1,2,5,14],"goal":[25,16,17,14],"gaps":[],"route":"BXY- BYZ+","twins":["3D-50"],"view":"BYZ","shape":"1X1Y1Z","rank":3,"minimum":2,"open":2,"ways":3,"buttons":3,"switches":0,"tasks":["X"],"leave":[],"firsts":["BXY-","BXZ-","BYZ+"],"positions":24},
+{"code":"3D-27","title":"The hook","family":"span","maneuver":"excursion","size":3,"start":[0,2,5,14,11],"goal":[6,8,17,14,5],"gaps":[],"route":"BYZ+ AYZ+ BYZ-","view":"BYZ","shape":"2X1Y1Z-1Y","rank":3,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","L"],"leave":[{"pin":3,"held":null}],"firsts":["BYZ+"],"positions":8},
+{"code":"3D-28","title":"Pin 2","family":"walk","maneuver":"excursion","size":3,"start":[13,14,17,26,25],"goal":[7,8,17,14,13],"gaps":[],"route":"AXZ+ BYZ+ AXY+","twins":["3D-52"],"view":"BXZ","shape":"1X1Y1Z-1X","rank":3,"minimum":3,"open":3,"ways":2,"buttons":2,"switches":2,"tasks":["P","M","X","L"],"leave":[{"pin":2,"held":null}],"firsts":["AXZ+","BXY-"],"positions":96},
+{"code":"3D-29","title":"Over the ridge","family":"unequal","maneuver":"reach","size":5,"start":[0,3,13,38],"goal":[34,109,107,102],"gaps":[],"route":"BYZ- AYZ+ BXZ+ AXY+","twins":["3D-53"],"view":"BXZ","shape":"3X2Y1Z","rank":3,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","X"],"leave":[],"firsts":["BYZ-"],"positions":96},
+{"code":"3D-30","title":"Home corner","family":"loop","maneuver":"excursion","size":4,"start":[0,1,5,21,20,16],"goal":[0,16,17,21,5,4],"gaps":[],"route":"BYZ+ AXY+ AXZ- BYZ+","twins":["3D-54"],"view":"BXZ","shape":"1X1Y1Z-1X-1Y","rank":3,"minimum":4,"open":4,"ways":3,"buttons":5,"switches":2,"tasks":["P","M","X","L"],"leave":[{"pin":0,"held":null},{"pin":3,"held":null}],"firsts":["BYZ+"],"positions":324},
+{"code":"3D-31","title":"The high elbow","family":"spare","maneuver":"cross","size":3,"start":[0,1,4],"goal":[20,23,22],"gaps":[],"route":"BXZ- AYZ+ BXZ+","twins":["3D-55"],"view":"BXY","shape":"1X1Y","rank":2,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","X"],"leave":[],"firsts":["BXZ-"],"positions":144},
+{"code":"3D-32","title":"The center pin","family":"stairs","maneuver":"excursion","size":3,"start":[9,10,13,22],"goal":[17,14,13,4],"gaps":[],"route":"AXZ- BXY+ BYZ-","twins":["3D-56"],"view":"BXY","shape":"1X1Y1Z","rank":3,"minimum":3,"open":3,"ways":16,"buttons":16,"switches":1,"tasks":["X","L"],"leave":[{"pin":2,"held":null}],"firsts":["AXZ-","AYZ-","BXY+","BXY-","BXZ+","BYZ+"],"positions":24},
+{"code":"3D-33","title":"The crossbar","family":"span","maneuver":"swing","size":3,"start":[1,2,5,3,12,9],"goal":[13,12,21,23,26,17],"gaps":[],"route":"BYZ+ AXY+ AXY+","twins":["3D-57"],"view":"BYZ","shape":"1X1Y-2X1Z-1Y","rank":3,"minimum":3,"open":3,"ways":2,"buttons":2,"switches":1,"tasks":["X"],"leave":[],"firsts":["BYZ+"],"positions":48},
+{"code":"3D-34","title":"Pin 1","family":"walk","maneuver":"excursion","size":3,"start":[13,14,23,26,25],"goal":[5,14,11,10,1],"gaps":[],"route":"AXY+ AXY+ AYZ+ BXZ-","twins":["3D-58"],"view":"AYZ","shape":"1X1Y1Z-1X","rank":3,"minimum":4,"open":4,"ways":22,"buttons":22,"switches":1,"tasks":["X","L"],"leave":[{"pin":1,"held":null}],"firsts":["AXY+","AXY-","AXZ+","AXZ-","AYZ+","AYZ-"],"positions":96},
+{"code":"3D-35","title":"Three unequal arms","family":"unequal","maneuver":"swing","size":5,"start":[1,4,14,39],"goal":[81,96,46,45],"gaps":[],"route":"BYZ- AXY+","twins":["3D-59"],"view":"BYZ","shape":"3X2Y1Z","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":["M","X"],"leave":[],"firsts":["BYZ-"],"positions":120},
+{"code":"3D-36","title":"Close company","family":"loop","maneuver":"cross","size":4,"start":[0,1,5,21,20,16],"goal":[5,6,22,18,17,1],"gaps":[],"route":"BXZ+ AXY- AYZ- BXZ+ BXY-","twins":["3D-60"],"view":"BXZ","shape":"1X1Y1Z-1X-1Y","rank":3,"minimum":5,"open":5,"ways":18,"buttons":28,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["BXZ+","BYZ+"],"positions":324},
+{"code":"3D-37","title":"The open end","family":"spare","maneuver":"exchange","size":3,"start":[0,1,4,3],"goal":[2,5,14,11],"gaps":[],"route":"BXY+ AXY+ BXY- AXZ-","twins":["3D-61"],"view":"BXY","shape":"1X1Y-1X","rank":2,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M","X"],"leave":[],"firsts":["BXY+"],"positions":144},
+{"code":"3D-38","title":"A winding stair","family":"stairs","maneuver":"walk","size":4,"start":[0,1,5,6,22],"goal":[20,21,25,26,42],"gaps":[],"route":"BYZ+ AYZ- BXY+ AYZ+ AXY- BXZ-","twins":["3D-62"],"view":"BXY","shape":"1X1Y1X1Z","rank":3,"minimum":6,"open":6,"ways":4,"buttons":4,"switches":4,"tasks":["P","X"],"leave":[],"firsts":["BYZ+","BYZ-"],"positions":216},
+{"code":"3D-39","title":"An upright loop","family":"span","maneuver":"excursion","size":3,"start":[0,1,7,16,13,12],"goal":[18,9,15,16,13,22],"gaps":[],"route":"BXZ+ AXZ- BXZ-","twins":["3D-63"],"view":"BYZ","shape":"1X2Y1Z-1Y-1X","rank":3,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","L"],"leave":[{"pin":3,"held":null},{"pin":4,"held":null}],"firsts":["BXZ+"],"positions":48},
+{"code":"3D-40","title":"The sixth link","family":"walk","maneuver":"excursion","size":3,"start":[0,1,4,13,12,9,10],"goal":[8,17,16,13,4,5,14],"gaps":[],"route":"BXY- AXY+ BXY+ BYZ+","twins":["3D-64"],"view":"BXY","shape":"1X1Y1Z-1X-1Y1X","rank":3,"minimum":4,"open":4,"ways":6,"buttons":6,"switches":2,"tasks":["X","L"],"leave":[{"pin":3,"held":null}],"firsts":["BXY-","BXZ+","BYZ+"],"positions":96},
+{"code":"3D-41","title":"The middle arm","family":"unequal","maneuver":"swing","size":4,"start":[0,1,9,25],"goal":[2,6,4,20],"gaps":[],"route":"BXZ+ AXZ- AXY+","twins":["3D-65"],"view":"BXY","shape":"1X2Y1Z","rank":3,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":1,"tasks":["X"],"leave":[],"firsts":["BXZ+"],"positions":216},
+{"code":"3D-42","title":"One link short","family":"loop","maneuver":"excursion","size":4,"start":[0,2,6,22,21,17,16],"goal":[2,34,38,37,21,17,1],"gaps":[],"route":"BYZ+ AXY+ BXZ+ AYZ+ BXY-","twins":["3D-66"],"view":"BXZ","shape":"2X1Y1Z-1X-1Y-1X","rank":3,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":4,"tasks":["P","X","L"],"leave":[{"pin":4,"held":null},{"pin":5,"held":null}],"firsts":["BYZ+"],"positions":216},
+{"code":"3D-43","title":"The long elbow","family":"spare","maneuver":"exchange","size":4,"start":[0,2,6],"goal":[17,49,50],"gaps":[],"route":"BYZ- AXZ+ BXY+ AXY-","view":"AXZ","shape":"2X1Y","rank":2,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M","X"],"leave":[],"firsts":["BYZ-"],"positions":288},
+{"code":"3D-44","title":"Up two flights","family":"stairs","maneuver":"cross","size":4,"start":[0,1,5,6,22],"goal":[28,29,45,46,42],"gaps":[],"route":"BXY- AXZ+ AXY+ AXZ+ AXY+ BXY- BXZ-","twins":["3D-68"],"view":"BXY","shape":"1X1Y1X1Z","rank":3,"minimum":7,"open":7,"ways":60,"buttons":60,"switches":2,"tasks":["X"],"leave":[],"firsts":["BXY-","BXZ-","BYZ+","BYZ-"],"positions":216},
+{"code":"3D-45","title":"Around the rail","family":"span","maneuver":"reach","size":4,"start":[16,17,25,24,8,9],"goal":[9,5,37,41,42,38],"gaps":[],"route":"AYZ+ AXZ- AYZ+ BXY- BXZ- BYZ-","twins":["3D-69"],"view":"BXY","shape":"1X2Y-1X1Z1X","rank":3,"minimum":6,"open":6,"ways":15,"buttons":15,"switches":1,"tasks":["M","X"],"leave":[],"firsts":["AYZ+"],"positions":216},
+{"code":"3D-46","title":"An extra crook","family":"walk","maneuver":"excursion","size":4,"start":[0,1,5,21,20,16,17,33],"goal":[20,21,5,9,8,24,25,29],"gaps":[],"route":"BXY- AYZ- BXZ-","view":"BYZ","shape":"1X1Y1Z-1X-1Y1X1Z","rank":3,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X","L"],"leave":[{"pin":2,"held":null}],"firsts":["BXY-"],"positions":216},
+{"code":"3D-47","title":"The first socket","family":"unequal","maneuver":"excursion","size":4,"start":[0,1,9,25],"goal":[0,16,18,22],"gaps":[],"route":"BXZ- AXZ+ AYZ- AXZ+ AYZ- BYZ+","twins":["3D-71"],"view":"BXY","shape":"1X2Y1Z","rank":3,"minimum":6,"open":6,"ways":7,"buttons":7,"switches":2,"tasks":["X","L"],"leave":[{"pin":0,"held":null}],"firsts":["BXY+","BXZ+","BXZ-","BYZ-"],"positions":216},
+{"code":"3D-48","title":"Beyond the loop","family":"loop","maneuver":"cross","size":4,"start":[0,2,6,22,21,17,16],"goal":[27,25,41,45,46,30,31],"gaps":[],"route":"BXZ+ AXY- BXY+ AXY- AXZ+ BXY+ AXY-","twins":["3D-72"],"view":"BXZ","shape":"2X1Y1Z-1X-1Y-1X","rank":3,"minimum":7,"open":7,"ways":5,"buttons":7,"switches":5,"tasks":["P","M","X"],"leave":[],"firsts":["BXZ+"],"positions":216},
+{"code":"3D-49","title":"On the diagonal","family":"spare","maneuver":"detour","size":3,"start":[0,1],"goal":[14,5],"gaps":[4],"route":"BXZ- BXZ- AXY- BYZ-","twins":["3D-25"],"view":"AXY","shape":"1X","rank":1,"minimum":4,"open":3,"ways":3,"buttons":3,"switches":2,"tasks":["P","X"],"leave":[],"firsts":["BXZ-"],"positions":49},
+{"code":"3D-50","title":"The last way up","family":"stairs","maneuver":"swing","size":3,"start":[1,2,5,14],"goal":[25,16,17,14],"gaps":[7],"route":"BXZ- BXY-","twins":["3D-26"],"view":"BYZ","shape":"1X1Y1Z","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":0,"tasks":["X"],"leave":[],"firsts":["BXZ-"],"positions":18},
+{"code":"3D-51","title":"A longer sweep","family":"span","maneuver":"cross","size":3,"start":[0,2,5,14,11],"goal":[24,26,23,14,17],"gaps":[],"route":"BYZ+ AYZ+ AYZ+ BYZ-","view":"BYZ","shape":"2X1Y1Z-1Y","rank":3,"minimum":4,"open":4,"ways":2,"buttons":2,"switches":2,"tasks":["P","L"],"leave":[{"pin":3,"held":null}],"firsts":["BYZ+"],"positions":8},
+{"code":"3D-52","title":"A missing middle","family":"walk","maneuver":"detour","size":3,"start":[13,14,17,26,25],"goal":[7,8,17,14,13],"gaps":[15],"route":"AXY- AXZ+ BYZ+ AXZ+ BYZ-","twins":["3D-28"],"view":"AXZ","shape":"1X1Y1Z-1X","rank":3,"minimum":5,"open":3,"ways":22,"buttons":22,"switches":3,"tasks":["X","L"],"leave":[{"pin":2,"held":null}],"firsts":["AXY-","AXZ-","AYZ+","AYZ-"],"positions":78},
+{"code":"3D-53","title":"A narrow pass","family":"unequal","maneuver":"retreat","size":5,"start":[0,3,13,38],"goal":[34,109,107,102],"gaps":[93],"route":"BXZ- BXY- AXY- AXZ+ BYZ- AYZ+ AXZ+ BXY-","twins":["3D-29"],"view":"BYZ","shape":"3X2Y1Z","rank":3,"minimum":8,"open":4,"ways":2,"buttons":2,"switches":4,"tasks":["P","M","X","R"],"leave":[],"firsts":["BXZ-"],"positions":92},
+{"code":"3D-54","title":"One step in","family":"loop","maneuver":"swing","size":4,"start":[1,2,6,22,21,17],"goal":[1,17,18,22,6,5],"gaps":[],"route":"AXZ+ AXY-","twins":["3D-30"],"view":"AXY","shape":"1X1Y1Z-1X-1Y","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":0,"tasks":["X","L"],"leave":[{"pin":3,"held":null}],"firsts":["AXZ+"],"positions":324},
+{"code":"3D-55","title":"Over the threshold","family":"spare","maneuver":"detour","size":3,"start":[0,1,4],"goal":[20,23,22],"gaps":[10],"route":"BXY+ BXY+ BYZ+ AXZ- BYZ-","twins":["3D-31"],"view":"AXZ","shape":"1X1Y","rank":2,"minimum":5,"open":3,"ways":23,"buttons":23,"switches":2,"tasks":["X"],"leave":[],"firsts":["BXY+","BXY-","BYZ-"],"positions":112},
+{"code":"3D-56","title":"Half the choices","family":"stairs","maneuver":"excursion","size":3,"start":[9,10,13,22],"goal":[17,14,13,4],"gaps":[11],"route":"AXZ- BYZ- BXZ-","twins":["3D-32"],"view":"BXY","shape":"1X1Y1Z","rank":3,"minimum":3,"open":3,"ways":8,"buttons":8,"switches":1,"tasks":["X","L"],"leave":[{"pin":2,"held":null}],"firsts":["AXZ-","AYZ-","BXY-","BYZ+"],"positions":18},
+{"code":"3D-57","title":"The crooked path","family":"span","maneuver":"detour","size":3,"start":[1,2,5,3,12,9],"goal":[13,12,21,23,26,17],"gaps":[19],"route":"BYZ+ AXZ+ AXY- AXY- AXZ+","twins":["3D-33"],"view":"BYZ","shape":"1X1Y-2X1Z-1Y","rank":3,"minimum":5,"open":3,"ways":20,"buttons":20,"switches":1,"tasks":["X"],"leave":[],"firsts":["BYZ+"],"positions":30},
+{"code":"3D-58","title":"Tight quarters","family":"walk","maneuver":"detour","size":3,"start":[13,14,23,26,25],"goal":[5,14,11,10,1],"gaps":[12],"route":"AXY+ AXZ- AYZ+ BXZ+ AXY- AYZ+","twins":["3D-34"],"view":"AXZ","shape":"1X1Y1Z-1X","rank":3,"minimum":6,"open":4,"ways":53,"buttons":53,"switches":2,"tasks":["X","L"],"leave":[{"pin":1,"held":null}],"firsts":["AXY+","AXY-","AXZ+","AXZ-","AYZ+","AYZ-"],"positions":72},
+{"code":"3D-59","title":"No foothold","family":"unequal","maneuver":"detour","size":5,"start":[1,4,14,39],"goal":[81,96,46,45],"gaps":[34],"route":"BXZ- BXY- AXY- AXY- BYZ+ BXZ+","twins":["3D-35"],"view":"AXZ","shape":"3X2Y1Z","rank":3,"minimum":6,"open":2,"ways":2,"buttons":2,"switches":2,"tasks":["P","M","X"],"leave":[],"firsts":["BXZ-"],"positions":115},
+{"code":"3D-60","title":"An inch to spare","family":"loop","maneuver":"exchange","size":4,"start":[1,2,6,22,21,17],"goal":[6,7,23,19,18,2],"gaps":[],"route":"AXY+ AXZ- BXY-","twins":["3D-36"],"view":"BXY","shape":"1X1Y1Z-1X-1Y","rank":3,"minimum":3,"open":3,"ways":1,"buttons":2,"switches":1,"tasks":["M","X"],"leave":[],"firsts":["AXY+","BXY+"],"positions":324},
+{"code":"3D-61","title":"A blind corner","family":"spare","maneuver":"detour","size":3,"start":[0,1,4,3],"goal":[2,5,14,11],"gaps":[6],"route":"AXZ+ AXY- AYZ- BXZ- BXZ- AXZ-","twins":["3D-37"],"view":"BXZ","shape":"1X1Y-1X","rank":2,"minimum":6,"open":4,"ways":48,"buttons":101,"switches":2,"tasks":["X"],"leave":[],"firsts":["AXZ+","AYZ+","BXZ+","BYZ-"],"positions":132},
+{"code":"3D-62","title":"The landing","family":"stairs","maneuver":"exchange","size":4,"start":[1,2,6,7,23],"goal":[21,22,26,27,43],"gaps":[],"route":"AXY+ BYZ- AXZ+ BYZ+","twins":["3D-38"],"view":"BXY","shape":"1X1Y1X1Z","rank":3,"minimum":4,"open":4,"ways":2,"buttons":2,"switches":3,"tasks":["P","M","X"],"leave":[],"firsts":["AXY+","AXZ+"],"positions":216},
+{"code":"3D-63","title":"No vacancy","family":"span","maneuver":"detour","size":3,"start":[0,1,7,16,13,12],"goal":[18,9,15,16,13,22],"gaps":[21],"route":"BYZ+ BXY- AXY+ AXY+ BYZ- AXZ+ BXZ-","twins":["3D-39"],"view":"BYZ","shape":"1X2Y1Z-1Y-1X","rank":3,"minimum":7,"open":3,"ways":6,"buttons":6,"switches":4,"tasks":["P","X","L"],"leave":[{"pin":3,"held":null},{"pin":4,"held":null}],"firsts":["BYZ+","BYZ-"],"positions":34},
+{"code":"3D-64","title":"Off center","family":"walk","maneuver":"detour","size":3,"start":[0,1,4,13,12,9,10],"goal":[8,17,16,13,4,5,14],"gaps":[11],"route":"BYZ+ BXZ+ AXY- AXZ- BYZ+ BXZ+","twins":["3D-40"],"view":"BXZ","shape":"1X1Y1Z-1X-1Y1X","rank":3,"minimum":6,"open":4,"ways":23,"buttons":23,"switches":2,"tasks":["P","X","L"],"leave":[{"pin":3,"held":null}],"firsts":["BXZ-","BYZ+"],"positions":78},
+{"code":"3D-65","title":"A shorter leash","family":"unequal","maneuver":"cross","size":4,"start":[1,2,10,26],"goal":[3,7,5,21],"gaps":[],"route":"AXZ+ AXY- BXY- AXZ+ BXY-","twins":["3D-41"],"view":"BXY","shape":"1X2Y1Z","rank":3,"minimum":5,"open":5,"ways":3,"buttons":3,"switches":3,"tasks":["P","M","X"],"leave":[],"firsts":["AXZ+"],"positions":216},
+{"code":"3D-66","title":"Past the corner","family":"loop","maneuver":"retreat","size":4,"start":[0,2,6,22,21,17,16],"goal":[2,34,38,37,21,17,1],"gaps":[28],"route":"BXZ+ AXY- AYZ- BXZ+ BXY- BXZ+ BXY-","twins":["3D-42"],"view":"BXZ","shape":"2X1Y1Z-1X-1Y-1X","rank":3,"minimum":7,"open":5,"ways":19,"buttons":38,"switches":2,"tasks":["P","M","X","R","L"],"leave":[{"pin":4,"held":null},{"pin":5,"held":null}],"firsts":["BXZ+"],"positions":199},
+{"code":"3D-67","title":"Over and out","family":"spare","maneuver":"cross","size":4,"start":[0,2,6],"goal":[62,60,56],"gaps":[],"route":"BXY- BYZ+ BXY- AXY- AXZ- BYZ+","view":"BXY","shape":"2X1Y","rank":2,"minimum":6,"open":6,"ways":94,"buttons":94,"switches":2,"tasks":["X"],"leave":[],"firsts":["AXZ+","AYZ+","BXY-","BXZ-","BYZ-"],"positions":288},
+{"code":"3D-68","title":"The shortcut","family":"stairs","maneuver":"reach","size":4,"start":[1,2,6,7,23],"goal":[29,30,46,47,43],"gaps":[],"route":"AXZ+ BYZ+ AXY+","twins":["3D-44"],"view":"AXY","shape":"1X1Y1X1Z","rank":3,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","X"],"leave":[],"firsts":["AXZ+"],"positions":216},
+{"code":"3D-69","title":"The missing step","family":"span","maneuver":"detour","size":4,"start":[16,17,25,24,8,9],"goal":[9,5,37,41,42,38],"gaps":[22],"route":"BXZ- AXZ+ AXZ+ AXY+ BXY+ BXZ+ BYZ- AXY+","twins":["3D-45"],"view":"BXY","shape":"1X2Y-1X1Z1X","rank":3,"minimum":8,"open":6,"ways":230,"buttons":230,"switches":3,"tasks":["X"],"leave":[],"firsts":["AXZ+","AYZ+","BXY+","BXZ-"],"positions":180},
+{"code":"3D-70","title":"Seven links over","family":"walk","maneuver":"cross","size":4,"start":[0,1,5,21,20,16,17,33],"goal":[34,33,37,21,22,18,17,1],"gaps":[],"route":"BXY- AXY+ AXY+ BXY+ BYZ- AYZ-","view":"BXZ","shape":"1X1Y1Z-1X-1Y1X1Z","rank":3,"minimum":6,"open":6,"ways":35,"buttons":35,"switches":3,"tasks":["X","L"],"leave":[{"pin":3,"held":null},{"pin":6,"held":null}],"firsts":["BXY-","BXZ+","BYZ+"],"positions":216},
+{"code":"3D-71","title":"Just enough","family":"unequal","maneuver":"exchange","size":4,"start":[1,2,10,26],"goal":[1,17,19,23],"gaps":[],"route":"AXZ+ AXY-","twins":["3D-47"],"view":"BXY","shape":"1X2Y1Z","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":0,"tasks":["X"],"leave":[],"firsts":["AXZ+"],"positions":216},
+{"code":"3D-72","title":"The return trip","family":"loop","maneuver":"retreat","size":4,"start":[0,2,6,22,21,17,16],"goal":[27,25,41,45,46,30,31],"gaps":[26],"route":"BXZ+ AXY- BXY+ AXY+ AXY+ BXY- AXZ+ AYZ+ AYZ+","twins":["3D-48"],"view":"BXZ","shape":"2X1Y1Z-1X-1Y-1X","rank":3,"minimum":9,"open":7,"ways":5,"buttons":8,"switches":5,"tasks":["P","M","X","R"],"leave":[],"firsts":["BXZ+"],"positions":165},
+{"family":"spare","maneuver":"flip","size":3,"start":[0,1,4],"goal":[2,1,4],"gaps":[],"title":"Flat on the floor","code":"4D-01","view":"BXY","shape":"1X1Y","rank":2,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":[],"leave":[],"route":"BXZ- BXZ-","firsts":["BXW-","BXZ-"],"positions":864},
+{"family":"stairs","maneuver":"flip","size":3,"start":[0,1,4,13,40],"goal":[8,7,4,13,40],"gaps":[],"title":"Two at a time","code":"4D-02","view":"BXY","shape":"1X1Y1Z1W","rank":4,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":[],"leave":[],"route":"BXY+ BXY+","firsts":["BXY+","BXY-"],"positions":192},
+{"family":"span","maneuver":"swing","size":3,"start":[1,2,5,3,12,9,36],"goal":[31,58,57,3,12,13,10],"gaps":[],"title":"The swinging span","code":"4D-03","view":"BYW","shape":"1X1Y-2X1Z-1Y1W","rank":4,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":["L"],"leave":[{"pin":3,"held":null},{"pin":4,"held":null}],"route":"BYW+ AXW+","firsts":["BYW+"],"positions":768},
+{"family":"walk","maneuver":"walk","size":3,"start":[0,1,4,13,40,39],"goal":[28,29,32,41,68,67],"gaps":[],"title":"Step together","code":"4D-04","view":"BXW","shape":"1X1Y1Z1W-1X","rank":4,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"route":"BXW+ AXW-","firsts":["BXW+"],"positions":1536},
+{"family":"unequal","maneuver":"swing","size":4,"start":[0,3,11,27],"goal":[235,43,11,10],"gaps":[],"title":"Long division","code":"4D-05","view":"BYZ","shape":"3X2Y1Z","rank":3,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"route":"BXW- AXZ+ BYZ-","firsts":["BXW-"],"positions":2304},
+{"family":"loop","maneuver":"walk","size":3,"start":[0,1,4,13,40,39,36,27],"goal":[30,31,34,43,70,69,66,57],"gaps":[],"title":"One stride","code":"4D-06","view":"BYW","shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"route":"BYW+ AYW-","firsts":["BYW+"],"positions":1536},
+{"family":"spare","maneuver":"walk","size":3,"start":[0,1,4,3],"goal":[30,31,34,33],"gaps":[],"title":"A square on leave","code":"4D-07","view":"BXY","shape":"1X1Y-1X","rank":2,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"route":"BYW- AYW+","firsts":["BYW-"],"positions":864},
+{"family":"stairs","maneuver":"flip","size":3,"start":[0,2,5,14,41],"goal":[24,26,23,14,41],"gaps":[],"title":"The wide tread","code":"4D-08","view":"BYZ","shape":"2X1Y1Z1W","rank":4,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":[],"leave":[],"route":"BYZ+ BYZ+","firsts":["BYZ+","BYZ-"],"positions":24},
+{"family":"span","maneuver":"walk","size":3,"start":[0,2,5,14,11,38],"goal":[30,32,35,44,41,68],"gaps":[],"title":"Carry the hook","code":"4D-09","view":"BYW","shape":"2X1Y1Z-1Y1W","rank":4,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"route":"BYW+ AYW-","firsts":["BYW+"],"positions":96},
+{"family":"walk","maneuver":"walk","size":3,"start":[0,1,4,13,12,39,36],"goal":[30,31,34,43,42,69,66],"gaps":[],"title":"Across the hall","code":"4D-10","view":"BYW","shape":"1X1Y1Z-1X1W-1Y","rank":4,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"route":"BYW+ AYW-","firsts":["BYW+"],"positions":1536},
+{"family":"unequal","maneuver":"swing","size":4,"start":[0,2,10,26,90],"goal":[32,40,42,26,90],"gaps":[],"title":"An uneven ladder","code":"4D-11","view":"BYZ","shape":"2X2Y1Z1W","rank":4,"minimum":3,"open":3,"ways":2,"buttons":2,"switches":0,"tasks":["M"],"leave":[],"route":"BXZ- BXY- BYZ+","firsts":["BXZ-","BYZ-"],"positions":3456},
+{"family":"loop","maneuver":"excursion","size":3,"start":[0,1,4,13,40,37,36,27],"goal":[54,55,58,31,40,37,36,63],"gaps":[],"title":"An inside bend","code":"4D-12","view":"BZW","shape":"1X1Y1Z1W-1Y-1X-1Z","rank":4,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","L"],"leave":[{"pin":4,"held":null},{"pin":5,"held":null},{"pin":6,"held":null}],"route":"BZW+ AZW- BZW-","firsts":["BZW+"],"positions":1536},
+{"family":"spare","maneuver":"flip","size":3,"start":[0,1,4,13],"goal":[2,1,4,13],"gaps":[],"title":"One side over","code":"4D-13","view":"BXY","shape":"1X1Y1Z","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":0,"tasks":[],"leave":[],"route":"BXW- BXW-","firsts":["BXW-"],"positions":2304},
+{"family":"stairs","maneuver":"exchange","size":4,"start":[0,1,9,25,89],"goal":[76,92,220,216,217],"gaps":[],"title":"The switchback","code":"4D-14","view":"BYW","shape":"1X2Y1Z1W","rank":4,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"route":"BXW- AZW+ BYW+","firsts":["BXW-"],"positions":5184},
+{"family":"span","maneuver":"flip","size":3,"start":[0,2,8,17],"goal":[18,20,26,17],"gaps":[],"title":"Turning a corner","code":"4D-15","view":"AZW","shape":"2X2Y1Z","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":0,"tasks":[],"leave":[],"route":"BZW- BZW-","firsts":["BZW-"],"positions":576},
+{"family":"walk","maneuver":"walk","size":3,"start":[0,1,4,13,12],"goal":[36,37,40,49,48],"gaps":[],"title":"A quiet walk","code":"4D-16","view":"BXY","shape":"1X1Y1Z-1X","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"route":"BZW- AZW+","firsts":["BZW-"],"positions":2304},
+{"family":"unequal","maneuver":"swing","size":4,"start":[0,3,7,5,21,85],"goal":[32,44,45,37,21,85],"gaps":[],"title":"The shepherd’s crook","code":"4D-17","view":"BXZ","shape":"3X1Y-2X1Z1W","rank":4,"minimum":3,"open":3,"ways":9,"buttons":9,"switches":0,"tasks":[],"leave":[],"route":"BXY+ BXZ+ BXZ+","firsts":["BXY+","BXZ+","BYZ+","BYZ-"],"positions":324},
+{"family":"loop","maneuver":"walk","size":3,"start":[0,1,4,13,10,9],"goal":[36,37,40,49,46,45],"gaps":[],"title":"An open bracelet","code":"4D-18","view":"AZW","shape":"1X1Y1Z-1Y-1X","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"route":"BZW- AZW+","firsts":["BZW-"],"positions":2304},
+{"family":"spare","maneuver":"reach","size":3,"start":[0,1,4],"goal":[66,57,58],"gaps":[],"title":"An elbow abroad","code":"4D-19","twins":["4D-20"],"view":"BXY","shape":"1X1Y","rank":2,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"route":"BYW- AXW+ BZW+","firsts":["BYW-"],"positions":864},
+{"family":"spare","maneuver":"detour","size":3,"start":[0,1,4],"goal":[66,57,58],"gaps":[30],"title":"A sore elbow","code":"4D-20","twins":["4D-19"],"view":"AYW","shape":"1X1Y","rank":2,"minimum":4,"open":3,"ways":6,"buttons":6,"switches":2,"tasks":["X"],"leave":[],"route":"BXW- BYZ- AZW- BXW-","firsts":["AYW+","BXW-","BYZ-"],"positions":812},
+{"family":"stairs","maneuver":"reach","size":3,"start":[0,1,4,13,40],"goal":[78,75,76,67,40],"gaps":[],"title":"The upper flight","code":"4D-21","twins":["4D-22"],"view":"BXZ","shape":"1X1Y1Z1W","rank":4,"minimum":3,"open":3,"ways":6,"buttons":6,"switches":0,"tasks":["X"],"leave":[],"route":"BXY- BZW+ BZW+","firsts":["BXY-","BZW+","BZW-"],"positions":192},
+{"family":"stairs","maneuver":"detour","size":3,"start":[0,1,4,13,40],"goal":[78,75,76,67,40],"gaps":[22],"title":"A narrow flight","code":"4D-22","twins":["4D-21"],"view":"BXZ","shape":"1X1Y1Z1W","rank":4,"minimum":3,"open":3,"ways":3,"buttons":3,"switches":0,"tasks":["X"],"leave":[],"route":"BXY- BZW- BZW-","firsts":["BXY-","BZW-"],"positions":184},
+{"family":"span","maneuver":"reach","size":3,"start":[1,2,5,3,12,9,36],"goal":[39,66,67,13,4,3,0],"gaps":[],"title":"A movable bridge","code":"4D-23","twins":["4D-24"],"view":"BYW","shape":"1X1Y-2X1Z-1Y1W","rank":4,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","X"],"leave":[],"route":"BYW+ AXW+ BXZ- AXZ-","firsts":["BYW+"],"positions":768},
+{"family":"span","maneuver":"detour","size":3,"start":[1,2,5,3,12,9,36],"goal":[39,66,67,13,4,3,0],"gaps":[21],"title":"Out of service","code":"4D-24","twins":["4D-23"],"view":"BYW","shape":"1X1Y-2X1Z-1Y1W","rank":4,"minimum":6,"open":4,"ways":12,"buttons":12,"switches":3,"tasks":["P","X"],"leave":[],"route":"BYW+ AXY+ AXW+ BXZ- AXZ- AYW+","firsts":["BYW+","BZW-"],"positions":708},
+{"family":"walk","maneuver":"reach","size":3,"start":[0,1,4,13,40,39],"goal":[36,39,66,75,76,73],"gaps":[],"title":"The narrow passage","code":"4D-25","twins":["4D-26","4D-76"],"view":"BZW","shape":"1X1Y1Z1W-1X","rank":4,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M","X"],"leave":[],"route":"BXZ+ AXZ- BXW- AYW+","firsts":["BXZ+"],"positions":1536},
+{"family":"walk","maneuver":"detour","size":3,"start":[0,1,4,13,40,39],"goal":[36,39,66,75,76,73],"gaps":[9],"title":"A stumbling block","code":"4D-26","twins":["4D-25"],"view":"BZW","shape":"1X1Y1Z1W-1X","rank":4,"minimum":6,"open":4,"ways":175,"buttons":175,"switches":3,"tasks":["X"],"leave":[],"route":"BXY+ BYZ- BZW+ AXW- BXZ+ AYZ+","firsts":["BXW+","BXY+","BXZ+","BYW+","BYW-","BYZ-","BZW+","BZW-"],"positions":1464},
+{"family":"unequal","maneuver":"reach","size":4,"start":[0,3,11,27],"goal":[13,205,207,203],"gaps":[],"title":"The tall gate","code":"4D-27","twins":["4D-28"],"view":"BXW","shape":"3X2Y1Z","rank":3,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":4,"tasks":["P","X"],"leave":[],"route":"AXW+ BXZ+ AXZ- BYZ+ AXZ-","firsts":["AXW+"],"positions":2304},
+{"family":"unequal","maneuver":"detour","size":4,"start":[0,3,11,27],"goal":[13,205,207,203],"gaps":[216],"title":"A locked gate","code":"4D-28","twins":["4D-27"],"view":"BXW","shape":"3X2Y1Z","rank":3,"minimum":7,"open":5,"ways":22,"buttons":22,"switches":2,"tasks":["X"],"leave":[],"route":"BYZ- BZW+ BYZ- AZW- BYW+ BXW+ BXZ+","firsts":["AZW+","BYW-","BYZ-","BZW-"],"positions":2264},
+{"family":"loop","maneuver":"exchange","size":3,"start":[0,1,4,13,40,39,36,27],"goal":[22,23,14,17,44,43,52,49],"gaps":[],"title":"Around the block","code":"4D-29","twins":["4D-30"],"view":"BXW","shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":4,"tasks":["P","X"],"leave":[],"route":"BYW+ AYZ- BXZ+ AXZ- BZW+","firsts":["BYW+"],"positions":1536},
+{"family":"loop","maneuver":"detour","size":3,"start":[0,1,4,13,40,39,36,27],"goal":[22,23,14,17,44,43,52,49],"gaps":[41],"title":"Road closed","code":"4D-30","twins":["4D-29"],"view":"BXW","shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":7,"open":5,"ways":55,"buttons":109,"switches":4,"tasks":["P","X"],"leave":[],"route":"BYW+ BXW- AYZ- BXZ+ AXZ- BXZ- BXW+","firsts":["BYW+","BZW+"],"positions":1128},
+{"family":"spare","maneuver":"exchange","size":3,"start":[0,1,4,3],"goal":[64,65,56,55],"gaps":[],"title":"Four corners","code":"4D-31","twins":["4D-32"],"view":"BXY","shape":"1X1Y-1X","rank":2,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","X"],"leave":[],"route":"AYW+ BXW+ AXW- BZW+","firsts":["AYW+"],"positions":864},
+{"family":"spare","maneuver":"detour","size":3,"start":[0,1,4,3],"goal":[64,65,56,55],"gaps":[28],"title":"A missing corner","code":"4D-32","twins":["4D-31"],"view":"AXW","shape":"1X1Y-1X","rank":2,"minimum":5,"open":4,"ways":2,"buttons":2,"switches":4,"tasks":["P","X"],"leave":[],"route":"AYZ+ BZW- AXW+ BXW- AZW-","firsts":["AYZ+","BYW-"],"positions":812},
+{"family":"stairs","maneuver":"exchange","size":3,"start":[0,2,5,14,41],"goal":[24,26,17,44,41],"gaps":[],"title":"One high step","code":"4D-33","twins":["4D-34"],"view":"BYZ","shape":"2X1Y1Z1W","rank":4,"minimum":2,"open":2,"ways":3,"buttons":3,"switches":0,"tasks":[],"leave":[],"route":"BYZ- BYW+","firsts":["BYW+","BYZ-","BZW+"],"positions":24},
+{"family":"stairs","maneuver":"detour","size":3,"start":[0,2,5,14,41],"goal":[24,26,17,44,41],"gaps":[18],"title":"Single file","code":"4D-34","twins":["4D-33"],"view":"BYZ","shape":"2X1Y1Z1W","rank":4,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":0,"tasks":[],"leave":[],"route":"BYW+ BZW+","firsts":["BYW+"],"positions":21},
+{"family":"span","maneuver":"exchange","size":3,"start":[0,2,5,14,11,38],"goal":[12,14,5,8,17,44],"gaps":[],"title":"The iron hook","code":"4D-35","twins":["4D-36"],"view":"BYZ","shape":"2X1Y1Z-1Y1W","rank":4,"minimum":3,"open":3,"ways":5,"buttons":5,"switches":1,"tasks":["L"],"leave":[{"pin":2,"held":null}],"route":"BYZ+ AYZ+ AYZ+","firsts":["BYW+","BYZ+","BZW+"],"positions":96},
+{"family":"span","maneuver":"detour","size":3,"start":[0,2,5,14,11,38],"goal":[12,14,5,8,17,44],"gaps":[32],"title":"On a nail","code":"4D-36","twins":["4D-35"],"view":"BYZ","shape":"2X1Y1Z-1Y1W","rank":4,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":1,"tasks":["L"],"leave":[{"pin":2,"held":null}],"route":"BYZ+ AYZ- AYZ-","firsts":["BYZ+"],"positions":60},
+{"family":"walk","maneuver":"exchange","size":3,"start":[0,1,4,13,12,39,36],"goal":[6,3,12,39,42,43,34],"gaps":[],"title":"A double turn","code":"4D-37","twins":["4D-38"],"view":"BYZ","shape":"1X1Y1Z-1X1W-1Y","rank":4,"minimum":5,"open":5,"ways":11,"buttons":12,"switches":2,"tasks":["X"],"leave":[],"route":"BXZ+ AXY- BYW+ AYZ+ BXZ+","firsts":["BXW+","BXZ+","BYW+"],"positions":1536},
+{"family":"walk","maneuver":"detour","size":3,"start":[0,1,4,13,12,39,36],"goal":[6,3,12,39,42,43,34],"gaps":[40],"title":"Mind your head","code":"4D-38","twins":["4D-37"],"view":"BYW","shape":"1X1Y1Z-1X1W-1Y","rank":4,"minimum":7,"open":5,"ways":2,"buttons":2,"switches":4,"tasks":["P","M","X","R"],"leave":[],"route":"BYZ+ AYZ+ BYZ- BXY- AXY- BXY+ BXW-","firsts":["BYZ+"],"positions":768},
+{"family":"unequal","maneuver":"exchange","size":4,"start":[0,2,10,26,90],"goal":[240,208,210,214,150],"gaps":[],"title":"A heavy load","code":"4D-39","twins":["4D-40","4D-83"],"view":"BZW","shape":"2X2Y1Z1W","rank":4,"minimum":6,"open":6,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","X"],"leave":[],"route":"BXZ- AXW+ AXY- AXW+ AXY- BXW-","firsts":["BXZ-"],"positions":3456},
+{"family":"unequal","maneuver":"detour","size":4,"start":[0,2,10,26,90],"goal":[240,208,210,214,150],"gaps":[17],"title":"A tight squeeze","code":"4D-40","twins":["4D-39"],"view":"BZW","shape":"2X2Y1Z1W","rank":4,"minimum":8,"open":6,"ways":155,"buttons":155,"switches":2,"tasks":["X"],"leave":[],"route":"BXW- BXY- BYZ+ AYZ- AZW- AYZ- AZW- BYZ+","firsts":["BXW-","BYW-","BYZ-","BZW+","BZW-"],"positions":3352},
+{"family":"loop","maneuver":"exchange","size":3,"start":[0,1,4,13,40,37,36,27],"goal":[16,13,14,23,50,49,52,43],"gaps":[],"title":"The eye of the needle","code":"4D-41","twins":["4D-42"],"view":"BZW","shape":"1X1Y1Z1W-1Y-1X-1Z","rank":4,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":4,"tasks":["P","M","X"],"leave":[],"route":"BXW+ AXY- BYZ- AYZ+ BYW+","firsts":["BXW+"],"positions":1536},
+{"family":"loop","maneuver":"detour","size":3,"start":[0,1,4,13,40,37,36,27],"goal":[16,13,14,23,50,49,52,43],"gaps":[68],"title":"A knot in the thread","code":"4D-42","twins":["4D-41"],"view":"BZW","shape":"1X1Y1Z1W-1Y-1X-1Z","rank":4,"minimum":7,"open":5,"ways":65,"buttons":165,"switches":4,"tasks":["X"],"leave":[],"route":"BXW+ BYW- AXY- BYZ- AYZ+ BXY- BXW+","firsts":["BXW+","BYW+","BZW+"],"positions":1336},
+{"family":"spare","maneuver":"excursion","size":3,"start":[0,1,4,13],"goal":[10,1,28,27],"gaps":[],"title":"Half a flight","code":"4D-43","twins":["4D-44"],"view":"BXY","shape":"1X1Y1Z","rank":3,"minimum":4,"open":4,"ways":10,"buttons":10,"switches":2,"tasks":["X"],"leave":[],"route":"AXW+ BXZ+ AYZ+ AZW+","firsts":["AXW+","AYW+","AZW+","BXW-","BZW-"],"positions":2304},
+{"family":"spare","maneuver":"detour","size":3,"start":[0,1,4,13],"goal":[10,1,28,27],"gaps":[37],"title":"A loose tread","code":"4D-44","twins":["4D-43"],"view":"BXZ","shape":"1X1Y1Z","rank":3,"minimum":4,"open":4,"ways":3,"buttons":3,"switches":2,"tasks":["P","X"],"leave":[],"route":"BXW- AXZ+ BZW- AYW+","firsts":["AZW+","BXW-"],"positions":2064},
+{"family":"stairs","maneuver":"excursion","size":4,"start":[0,1,9,25,89],"goal":[10,6,4,68,84],"gaps":[],"title":"Around the post","code":"4D-45","twins":["4D-46","4D-86"],"view":"BXY","shape":"1X2Y1Z1W","rank":4,"minimum":4,"open":4,"ways":2,"buttons":2,"switches":2,"tasks":["P","M","X"],"leave":[],"route":"BXZ+ AXW- AXY+ BYZ+","firsts":["BXW+","BXZ+"],"positions":5184},
+{"family":"stairs","maneuver":"detour","size":4,"start":[0,1,9,25,89],"goal":[10,6,4,68,84],"gaps":[2],"title":"The lost rung","code":"4D-46","twins":["4D-45"],"view":"BXY","shape":"1X2Y1Z1W","rank":4,"minimum":6,"open":4,"ways":96,"buttons":96,"switches":2,"tasks":["X"],"leave":[],"route":"BXY+ BXZ+ AXY- AYW+ BYZ- AXY-","firsts":["BXW-","BXY+","BXZ-","BYW-","BYZ-","BZW+","BZW-"],"positions":5142},
+{"family":"span","maneuver":"excursion","size":3,"start":[0,2,8,17],"goal":[16,10,64,63],"gaps":[],"title":"Double span","code":"4D-47","twins":["4D-48"],"view":"AXW","shape":"2X2Y1Z","rank":3,"minimum":5,"open":5,"ways":3,"buttons":3,"switches":2,"tasks":["P","X"],"leave":[],"route":"AYW+ BXY- BXZ- AXZ+ AXZ+","firsts":["AYW+"],"positions":576},
+{"family":"span","maneuver":"detour","size":3,"start":[0,2,8,17],"goal":[16,10,64,63],"gaps":[56],"title":"A bridge too far","code":"4D-48","twins":["4D-47"],"view":"AXW","shape":"2X2Y1Z","rank":3,"minimum":7,"open":5,"ways":34,"buttons":34,"switches":2,"tasks":["X"],"leave":[],"route":"AXW+ AXZ- AYZ+ BYW+ BZW+ BXZ+ AXZ+","firsts":["AXW+","AZW+","BYW-","BZW-"],"positions":504},
+{"family":"walk","maneuver":"excursion","size":3,"start":[0,1,4,13,12],"goal":[64,37,28,31,58],"gaps":[],"title":"On the flank","code":"4D-49","twins":["4D-50"],"view":"AXW","shape":"1X1Y1Z-1X","rank":3,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M","X"],"leave":[],"route":"BXZ+ AXW- BYW- AZW-","firsts":["BXZ+"],"positions":2304},
+{"family":"walk","maneuver":"detour","size":3,"start":[0,1,4,13,12],"goal":[64,37,28,31,58],"gaps":[40],"title":"A broken paving stone","code":"4D-50","twins":["4D-49"],"view":"AXW","shape":"1X1Y1Z-1X","rank":3,"minimum":6,"open":4,"ways":111,"buttons":178,"switches":2,"tasks":["X"],"leave":[],"route":"BXY+ BXW+ AXZ- AXW+ BYW- BXZ-","firsts":["AXW+","AYW+","AZW+","BXW+","BXY+","BXZ+","BYW-"],"positions":1728},
+{"family":"unequal","maneuver":"excursion","size":4,"start":[0,3,7,5,21,85],"goal":[130,142,158,150,149,85],"gaps":[],"title":"The high shelf","code":"4D-51","twins":["4D-52"],"view":"BXW","shape":"3X1Y-2X1Z1W","rank":4,"minimum":4,"open":4,"ways":119,"buttons":119,"switches":0,"tasks":["X"],"leave":[],"route":"BXY+ BXZ+ BZW+ BZW+","firsts":["BXW+","BXY+","BXZ+","BYW+","BYW-","BYZ+","BYZ-","BZW+","BZW-"],"positions":324},
+{"family":"unequal","maneuver":"detour","size":4,"start":[0,3,7,5,21,85],"goal":[130,142,158,150,149,85],"gaps":[2],"title":"Out of reach","code":"4D-52","twins":["4D-51"],"view":"BYW","shape":"3X1Y-2X1Z1W","rank":4,"minimum":4,"open":4,"ways":51,"buttons":51,"switches":0,"tasks":["X"],"leave":[],"route":"BYZ+ BXY+ BXW- BXW-","firsts":["BYW+","BYW-","BYZ+","BYZ-","BZW+","BZW-"],"positions":306},
+{"family":"loop","maneuver":"excursion","size":3,"start":[0,1,4,13,10,9],"goal":[46,47,38,11,20,19],"gaps":[],"title":"Around the wrist","code":"4D-53","twins":["4D-54"],"view":"BXZ","shape":"1X1Y1Z-1Y-1X","rank":3,"minimum":4,"open":4,"ways":1,"buttons":2,"switches":2,"tasks":["P","M","X"],"leave":[],"route":"BXZ+ AXZ- BZW- BYZ-","firsts":["BXZ+"],"positions":2304},
+{"family":"loop","maneuver":"detour","size":3,"start":[0,1,4,13,10,9],"goal":[46,47,38,11,20,19],"gaps":[18],"title":"The missing clasp","code":"4D-54","twins":["4D-53"],"view":"AZW","shape":"1X1Y1Z-1Y-1X","rank":3,"minimum":6,"open":4,"ways":48,"buttons":142,"switches":2,"tasks":["X"],"leave":[],"route":"AXW+ AXY- BXZ+ AXW- BZW+ AZW+","firsts":["AXW+","AZW+","BXW+","BYZ+","BZW-"],"positions":2232},
+{"family":"spare","maneuver":"exchange","size":3,"start":[27,28,31],"goal":[75,72,45],"gaps":[],"title":"The left sleeve","code":"4D-55","view":"BXY","shape":"1X1Y","rank":2,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M","X"],"leave":[],"route":"AYZ+ BZW- AXZ+ BYZ+","firsts":["AYZ+"],"positions":864},
+{"family":"stairs","maneuver":"walk","size":3,"start":[3,4,7,16,43],"goal":[75,76,73,46,37],"gaps":[],"title":"Out on the stairs","code":"4D-56","view":"BZW","shape":"1X1Y1Z1W","rank":4,"minimum":3,"open":3,"ways":16,"buttons":16,"switches":1,"tasks":[],"leave":[],"route":"AYZ+ BYZ+ BZW+","firsts":["AYW+","AYZ+","BYW-","BYZ-","BZW+","BZW-"],"positions":192},
+{"family":"span","maneuver":"exchange","size":3,"start":[40,41,44,42,51,48,75],"goal":[70,69,60,62,35,44,41],"gaps":[],"title":"The tollgate","code":"4D-57","view":"AXZ","shape":"1X1Y-2X1Z-1Y1W","rank":4,"minimum":4,"open":4,"ways":2,"buttons":2,"switches":2,"tasks":["P","M","X"],"leave":[],"route":"AXY+ AXY+ BYW+ AZW-","firsts":["AXY+","AXY-"],"positions":768},
+{"family":"walk","maneuver":"retreat","size":3,"start":[1,2,5,14,41,40],"goal":[63,66,39,40,49,46],"gaps":[31],"title":"At the threshold","code":"4D-58","view":"BXY","shape":"1X1Y1Z1W-1X","rank":4,"minimum":5,"open":3,"ways":3,"buttons":3,"switches":3,"tasks":["P","M","X","R"],"leave":[],"route":"AXY+ BYZ+ BXW+ AXZ- BXY+","firsts":["AXY+"],"positions":1248},
+{"family":"unequal","maneuver":"excursion","size":4,"start":[68,71,79,95],"goal":[195,207,79,95],"gaps":[204],"title":"The yardstick","code":"4D-59","view":"AYW","shape":"3X2Y1Z","rank":3,"minimum":4,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":["X","L"],"leave":[{"pin":2,"held":6}],"route":"BYZ- BYW- BXY+ BZW+","firsts":["BYZ-","BZW-"],"positions":2256},
+{"family":"loop","maneuver":"cross","size":3,"start":[27,28,31,40,67,66,63,54],"goal":[47,50,49,40,13,10,11,20],"gaps":[37],"title":"An open chain","code":"4D-60","view":"AZW","shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":9,"open":7,"ways":304,"buttons":724,"switches":6,"tasks":["P","X","L"],"leave":[{"pin":3,"held":null}],"route":"AYW- AXW+ BXY+ AXZ- AXY+ BXZ+ AXZ- BYZ- AYW-","firsts":["AYW-","AZW-"],"positions":1128},
+{"family":"spare","maneuver":"excursion","size":3,"start":[54,55,58,57],"goal":[68,67,58,59],"gaps":[],"title":"Off its hinges","code":"4D-61","view":"BXY","shape":"1X1Y-1X","rank":2,"minimum":5,"open":5,"ways":20,"buttons":29,"switches":2,"tasks":["L"],"leave":[{"pin":2,"held":null}],"route":"BXY+ BYZ+ AXZ- BXZ+ AXZ+","firsts":["AXZ+","AYZ+","BXY+","BXZ+","BYZ-"],"positions":864},
+{"family":"stairs","maneuver":"cross","size":3,"start":[30,32,35,44,71],"goal":[48,50,77,74,65],"gaps":[],"title":"The long landing","code":"4D-62","view":"BYZ","shape":"2X1Y1Z1W","rank":4,"minimum":2,"open":2,"ways":3,"buttons":3,"switches":1,"tasks":[],"leave":[],"route":"AYZ+ BZW+","firsts":["AYW+","AYZ+","BZW+"],"positions":24},
+{"family":"span","maneuver":"excursion","size":3,"start":[27,29,32,41,38,65],"goal":[33,35,32,41,44,17],"gaps":[],"title":"A little slack","code":"4D-63","view":"AYW","shape":"2X1Y1Z-1Y1W","rank":4,"minimum":4,"open":4,"ways":8,"buttons":8,"switches":2,"tasks":["L"],"leave":[{"pin":2,"held":null},{"pin":3,"held":null}],"route":"BYZ+ AYW+ AYW+ BYZ+","firsts":["AYW-","AZW-","BYZ+"],"positions":96},
+{"family":"walk","maneuver":"retreat","size":3,"start":[37,38,41,50,49,76,73],"goal":[29,32,41,68,65,64,55],"gaps":[40],"title":"One foot forward","code":"4D-64","view":"AXZ","shape":"1X1Y1Z-1X1W-1Y","rank":4,"minimum":5,"open":3,"ways":1,"buttons":1,"switches":4,"tasks":["P","M","X","R","L"],"leave":[{"pin":2,"held":null}],"route":"AYW- BXY+ AYZ+ BYZ- AZW+","firsts":["AYW-"],"positions":960},
+{"family":"unequal","maneuver":"excursion","size":4,"start":[1,3,11,27,91],"goal":[1,33,35,39,103],"gaps":[40],"title":"The price of staying","code":"4D-65","view":"BYZ","shape":"2X2Y1Z1W","rank":4,"minimum":4,"open":2,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","X","L"],"leave":[{"pin":0,"held":10}],"route":"BZW- AXZ+ AXY- BYW+","firsts":["BZW-"],"positions":3430},
+{"family":"loop","maneuver":"retreat","size":3,"start":[9,10,13,22,49,46,45,36],"goal":[47,74,65,68,67,76,49,46],"gaps":[37],"title":"A loose stitch","code":"4D-66","view":"AZW","shape":"1X1Y1Z1W-1Y-1X-1Z","rank":4,"minimum":6,"open":4,"ways":1,"buttons":1,"switches":4,"tasks":["P","M","X","R"],"leave":[],"route":"BYW+ AYZ- BZW+ BXW+ AXY+ BXY-","firsts":["BYW+"],"positions":1128},
+{"family":"spare","maneuver":"excursion","size":3,"start":[9,10,13,22],"goal":[9,10,19,46],"gaps":[40],"title":"On the mezzanine","code":"4D-67","view":"AYZ","shape":"1X1Y1Z","rank":3,"minimum":4,"open":2,"ways":15,"buttons":15,"switches":0,"tasks":["M","X","L"],"leave":[{"pin":1,"held":6}],"route":"BXY+ BXZ- AXW+ AXY-","firsts":["AXW+","AXZ-","BXY+","BXZ+","BYZ+"],"positions":1920},
+{"family":"stairs","maneuver":"cross","size":4,"start":[1,2,10,26,90],"goal":[48,49,177,161,165],"gaps":[88],"title":"The handrail","code":"4D-68","view":"BXZ","shape":"1X2Y1Z1W","rank":4,"minimum":9,"open":7,"ways":380,"buttons":380,"switches":4,"tasks":["X"],"leave":[],"route":"BXY- BYZ+ AYZ- AXZ- AYZ- BYZ- AZW+ AYZ+ BXZ-","firsts":["BXW+","BXW-","BXY-","BXZ+","BXZ-","BYW-","BYZ-","BZW+","BZW-"],"positions":5004},
+{"family":"span","maneuver":"reach","size":3,"start":[36,38,44,53],"goal":[60,54,0,9],"gaps":[],"title":"A stone pier","code":"4D-69","view":"BZW","shape":"2X2Y1Z","rank":3,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":2,"tasks":["P","X"],"leave":[],"route":"AZW- BZW+ BYW- AXY-","firsts":["AZW-"],"positions":576},
+{"family":"walk","maneuver":"flip","size":3,"start":[1,2,5,14,13],"goal":[35,8,5,14,41],"gaps":[],"title":"Out of step","code":"4D-70","view":"BYZ","shape":"1X1Y1Z-1X","rank":3,"minimum":5,"open":5,"ways":200,"buttons":286,"switches":2,"tasks":["L"],"leave":[{"pin":2,"held":null},{"pin":3,"held":null}],"route":"BXY+ BXY+ BYW+ AXW+ BXY-","firsts":["AXW+","AYW+","AZW+","BXW+","BXY+","BXY-","BXZ+","BYW-","BYZ+","BZW-"],"positions":2304},
+{"family":"unequal","maneuver":"reach","size":4,"start":[36,39,43,41,57,121],"goal":[6,54,118,86,87,91],"gaps":[],"title":"Open the latch","code":"4D-71","view":"BXY","shape":"3X1Y-2X1Z1W","rank":4,"minimum":4,"open":4,"ways":10,"buttons":10,"switches":2,"tasks":["X"],"leave":[],"route":"BXW+ AXY- AXZ- BZW-","firsts":["AYZ-","AZW+","BXW+"],"positions":324},
+{"family":"loop","maneuver":"flip","size":3,"start":[4,5,8,17,14,13],"goal":[32,5,2,11,14,41],"gaps":[],"title":"A final twist","code":"4D-72","view":"AYZ","shape":"1X1Y1Z-1Y-1X","rank":3,"minimum":5,"open":5,"ways":78,"buttons":240,"switches":2,"tasks":["X","L"],"leave":[{"pin":1,"held":null},{"pin":4,"held":null}],"route":"AXY+ AXY+ AZW+ BXW+ AXZ-","firsts":["AXY+","AXY-","AYW+","AZW+","BXY+","BXY-","BXZ+","BYW+","BZW-"],"positions":2304},
+{"family":"spare","maneuver":"reach","size":3,"start":[27,28,31],"goal":[79,80,53],"gaps":[],"title":"Farther afield","code":"4D-73","view":"BXY","shape":"1X1Y","rank":2,"minimum":5,"open":5,"ways":10,"buttons":10,"switches":3,"tasks":["X"],"leave":[],"route":"BXZ- BYW- AYZ+ BYZ- AXZ+","firsts":["BXW-","BXZ-","BYW-","BYZ-"],"positions":864},
+{"family":"stairs","maneuver":"excursion","size":3,"start":[3,4,7,16,43],"goal":[3,6,7,34,43],"gaps":[],"title":"At the banister","code":"4D-74","view":"BXZ","shape":"1X1Y1Z1W","rank":4,"minimum":4,"open":4,"ways":192,"buttons":192,"switches":0,"tasks":["X","L"],"leave":[{"pin":2,"held":null}],"route":"AXY- AYZ- AYW+ AYZ-","firsts":["AXY-","AYW+","AYZ+","BXW+","BXW-","BXY+","BXZ+","BXZ-","BYW-","BYZ-","BZW+","BZW-"],"positions":192},
+{"family":"span","maneuver":"excursion","size":3,"start":[40,41,44,42,51,48,75],"goal":[12,9,18,24,51,42,43],"gaps":[],"title":"Above the river","code":"4D-75","view":"AYW","shape":"1X1Y-2X1Z-1Y1W","rank":4,"minimum":5,"open":5,"ways":54,"buttons":54,"switches":2,"tasks":["X","L"],"leave":[{"pin":4,"held":null}],"route":"AXY- AXZ+ AZW+ BXW- AXZ+","firsts":["AXW+","AXY-","AXZ+","AYW+","AYZ+","AZW+","AZW-","BYZ-"],"positions":768},
+{"family":"walk","maneuver":"cross","size":3,"start":[1,2,5,14,41,40],"goal":[37,40,67,76,77,74],"gaps":[],"title":"The inward step","code":"4D-76","twins":["4D-25"],"view":"BZW","shape":"1X1Y1Z1W-1X","rank":4,"minimum":6,"open":6,"ways":941,"buttons":941,"switches":2,"tasks":["X"],"leave":[],"route":"AXY+ AXW- BYZ+ AYZ- BYW- AYW+","firsts":["AXW+","AXY+","AXZ+","BXW+","BXW-","BXY+","BXZ+","BXZ-","BYW-","BYZ-","BZW+","BZW-"],"positions":1536},
+{"family":"unequal","maneuver":"exchange","size":4,"start":[68,71,79,95],"goal":[147,144,152,88],"gaps":[],"title":"Three lengths away","code":"4D-77","view":"BYZ","shape":"3X2Y1Z","rank":3,"minimum":7,"open":7,"ways":72,"buttons":72,"switches":2,"tasks":["M","X"],"leave":[],"route":"AYZ+ BYW+ BXY- AXY- AYW- BYZ- AZW-","firsts":["AYW+","AYZ+","AZW+","AZW-","BYW-","BZW+"],"positions":2304},
+{"family":"loop","maneuver":"cross","size":3,"start":[27,28,31,40,67,66,63,54],"goal":[53,52,43,16,13,14,23,50],"gaps":[],"title":"The far gate","code":"4D-78","view":"AYW","shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":8,"open":8,"ways":510,"buttons":1103,"switches":5,"tasks":["X"],"leave":[],"route":"AXW- BXY- BXW- AYZ- AYW- BXZ+ AXZ- BYZ+","firsts":["AXW-","AYW-","AZW-"],"positions":1536},
+{"family":"spare","maneuver":"exchange","size":3,"start":[54,55,58,57],"goal":[50,77,74,47],"gaps":[],"title":"Across the courtyard","code":"4D-79","view":"BXY","shape":"1X1Y-1X","rank":2,"minimum":6,"open":6,"ways":1,"buttons":1,"switches":5,"tasks":["P","M","X"],"leave":[],"route":"BXY+ AXZ- BXZ+ AXZ- BZW+ AYW+","firsts":["BXY+"],"positions":864},
+{"family":"stairs","maneuver":"excursion","size":3,"start":[30,32,35,44,71],"goal":[30,32,41,44,17],"gaps":[],"title":"The top step","code":"4D-80","view":"AYW","shape":"2X1Y1Z1W","rank":4,"minimum":3,"open":3,"ways":16,"buttons":16,"switches":0,"tasks":["L"],"leave":[{"pin":3,"held":null}],"route":"AYZ+ AYW+ AYW+","firsts":["AYW+","AYW-","AYZ+","AZW-","BYZ-","BZW+"],"positions":24},
+{"family":"span","maneuver":"cross","size":3,"start":[27,29,32,41,38,65],"goal":[51,53,50,23,26,17],"gaps":[],"title":"A hook in the wall","code":"4D-81","view":"BYZ","shape":"2X1Y1Z-1Y1W","rank":4,"minimum":5,"open":5,"ways":60,"buttons":60,"switches":2,"tasks":[],"leave":[],"route":"BYZ+ AYZ+ AYZ+ AYW- BYZ-","firsts":["AYW-","AZW-","BYZ+","BZW+"],"positions":96},
+{"family":"walk","maneuver":"cross","size":3,"start":[37,38,41,50,49,76,73],"goal":[7,4,13,12,15,42,33],"gaps":[],"title":"Parade ground","code":"4D-82","view":"AXY","shape":"1X1Y1Z-1X1W-1Y","rank":4,"minimum":6,"open":6,"ways":267,"buttons":298,"switches":2,"tasks":["X"],"leave":[],"route":"AXZ+ AXY- AXW+ BXY+ AYZ+ BZW-","firsts":["AXW+","AXZ+","AYW-","AYZ-","AZW+","AZW-"],"positions":1536},
+{"family":"unequal","maneuver":"cross","size":4,"start":[1,3,11,27,91],"goal":[241,209,211,215,151],"gaps":[],"title":"Room to spare","code":"4D-83","twins":["4D-39"],"view":"BZW","shape":"2X2Y1Z1W","rank":4,"minimum":4,"open":4,"ways":12,"buttons":12,"switches":1,"tasks":["M","X"],"leave":[],"route":"BXZ- AXY+ AXW- BXW-","firsts":["AXW+","BXW-","BXZ-","BZW+"],"positions":3456},
+{"family":"loop","maneuver":"exchange","size":3,"start":[9,10,13,22,49,46,45,36],"goal":[25,16,43,40,39,12,21,24],"gaps":[],"title":"Sewing back","code":"4D-84","view":"AYZ","shape":"1X1Y1Z1W-1Y-1X-1Z","rank":4,"minimum":7,"open":7,"ways":43,"buttons":69,"switches":4,"tasks":["X"],"leave":[],"route":"AXZ- BXW+ AXY- BYZ- AYZ+ BYW+ AXW+","firsts":["AXZ-","AYZ-","AZW+","BXW+","BXZ-","BYW+","BYZ-","BZW+"],"positions":1536},
+{"family":"spare","maneuver":"excursion","size":3,"start":[9,10,13,22],"goal":[25,16,13,14],"gaps":[],"title":"Halfway up","code":"4D-85","view":"BXY","shape":"1X1Y1Z","rank":3,"minimum":5,"open":5,"ways":148,"buttons":148,"switches":2,"tasks":["X"],"leave":[],"route":"BXY+ BXY+ BXW+ AXZ- BZW-","firsts":["AXW+","AYW+","AYZ-","AZW+","BXW-","BXY+","BXY-","BYW-","BYZ+","BZW-"],"positions":2304},
+{"family":"stairs","maneuver":"cross","size":4,"start":[1,2,10,26,90],"goal":[11,7,5,69,85],"gaps":[],"title":"Close quarters","code":"4D-86","twins":["4D-45"],"view":"BXY","shape":"1X2Y1Z1W","rank":4,"minimum":6,"open":6,"ways":80,"buttons":80,"switches":3,"tasks":["X"],"leave":[],"route":"BXY- BYZ- AYW+ AXY+ BXY+ AYZ+","firsts":["AXW+","AXZ+","BXW+","BXY-","BXZ+","BYW-","BYZ-"],"positions":5184},
+{"family":"span","maneuver":"detour","size":3,"start":[36,38,44,53],"goal":[16,70,64,55],"gaps":[],"title":"Back to the bank","code":"4D-87","view":"BZW","shape":"2X2Y1Z","rank":3,"minimum":7,"open":7,"ways":72,"buttons":72,"switches":2,"tasks":["X"],"leave":[],"route":"AZW+ BZW+ BXW+ BXY- AXY- BXZ- AXZ+","firsts":["AZW+","AZW-","BZW+","BZW-"],"positions":576},
+{"family":"walk","maneuver":"reach","size":3,"start":[1,2,5,14,13],"goal":[79,76,67,68,71],"gaps":[],"title":"An evening stroll","code":"4D-88","view":"AXY","shape":"1X1Y1Z-1X","rank":3,"minimum":6,"open":6,"ways":296,"buttons":340,"switches":2,"tasks":["X"],"leave":[],"route":"BXY+ BXY+ BZW- AXY+ AXW+ BZW+","firsts":["BXY+","BXY-","BXZ+","BXZ-","BYW-","BYZ+","BYZ-","BZW-"],"positions":2304},
+{"family":"unequal","maneuver":"reach","size":4,"start":[36,39,43,41,57,121],"goal":[134,182,246,214,215,219],"gaps":[],"title":"Room above","code":"4D-89","view":"AZW","shape":"3X1Y-2X1Z1W","rank":4,"minimum":6,"open":6,"ways":427,"buttons":427,"switches":2,"tasks":["X"],"leave":[],"route":"BXW+ AXY- AXZ- BXZ+ BZW- AXW+","firsts":["AYZ-","AZW+","BXW+","BYW-","BZW-"],"positions":324},
+{"family":"loop","maneuver":"excursion","size":3,"start":[4,5,8,17,14,13],"goal":[52,25,16,17,26,53],"gaps":[],"title":"Thread the loop","code":"4D-90","view":"AXZ","shape":"1X1Y1Z-1Y-1X","rank":3,"minimum":7,"open":7,"ways":3500,"buttons":13542,"switches":3,"tasks":["X","L"],"leave":[{"pin":3,"held":null}],"route":"AXY+ AXY+ BXZ+ BXW+ AZW+ BYZ+ AXY+","firsts":["AXW+","AXY+","AXY-","AYW+","AZW+","BXW+","BXY+","BXY-","BXZ+","BXZ-","BYW+","BYZ+","BYZ-","BZW-"],"positions":2304},
+{"code":"5D-01","title":"Turn it over","family":"spare","maneuver":"flip","size":3,"start":[108,109,112,121],"goal":[110,109,112,121],"gaps":[],"route":"BXW- BXW-","view":"BXY","twins":["5D-02"],"shape":"1X1Y1Z","rank":3,"minimum":2,"open":2,"ways":4,"buttons":4,"switches":0,"tasks":[],"leave":[],"firsts":["BXV+","BXV-","BXW+","BXW-"],"positions":17280},
+{"code":"5D-02","title":"One way fewer","family":"spare","maneuver":"flip","size":3,"start":[108,109,112,121],"goal":[110,109,112,121],"gaps":[136],"route":"BXW+ BXW+","view":"BXY","twins":["5D-01"],"shape":"1X1Y1Z","rank":3,"minimum":2,"open":2,"ways":3,"buttons":3,"switches":0,"tasks":[],"leave":[],"firsts":["BXV+","BXV-","BXW+"],"positions":16980},
+{"code":"5D-03","title":"Two new axes","family":"spare","maneuver":"cross","size":3,"start":[108,109,112,121],"goal":[46,73,154,153],"gaps":[],"route":"AXW+ BXZ+ AYZ+ BZV+","view":"AZW","shape":"1X1Y1Z","rank":3,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M","X"],"leave":[],"firsts":["AXW+"],"positions":17280},
+{"code":"5D-04","title":"Away from home","family":"spare","maneuver":"excursion","size":3,"start":[108,109,112,121],"goal":[94,103,106,107],"gaps":[],"route":"BZW+ AXZ+ BXY+ AYW- AXY-","view":"BXY","shape":"1X1Y1Z","rank":3,"minimum":5,"open":5,"ways":20,"buttons":20,"switches":3,"tasks":[],"leave":[],"firsts":["BXW+","BXY+","BXY-","BYW+","BYZ+","BYZ-","BZW+"],"positions":17280},
+{"code":"5D-05","title":"The wide hook","family":"spare","maneuver":"swing","size":3,"start":[108,110,113,112,121],"goal":[118,124,97,94,95],"gaps":[],"route":"BXY+ AXW+ BXZ-","view":"BXY","twins":["5D-06"],"shape":"2X1Y-1X1Z","rank":3,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P"],"leave":[],"firsts":["BXY+"],"positions":8640},
+{"code":"5D-06","title":"Hook and eye","family":"spare","maneuver":"detour","size":3,"start":[108,110,113,112,121],"goal":[118,124,97,94,95],"gaps":[116],"route":"BZV+ BXY+ AXW+ BXV-","view":"BXY","twins":["5D-05"],"shape":"2X1Y-1X1Z","rank":3,"minimum":4,"open":3,"ways":2,"buttons":2,"switches":2,"tasks":["P","M","X"],"leave":[],"firsts":["BZV+","BZV-"],"positions":8412},
+{"code":"5D-07","title":"A half hitch","family":"spare","maneuver":"flip","size":3,"start":[108,110,113,112,121],"goal":[116,114,111,112,121],"gaps":[],"route":"BXY- BXY-","view":"BXY","shape":"2X1Y-1X1Z","rank":3,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":[],"leave":[],"firsts":["BXY+","BXY-"],"positions":8640},
+{"code":"5D-08","title":"The far wall","family":"spare","maneuver":"exchange","size":3,"start":[108,110,113,112,121],"goal":[68,66,75,76,79],"gaps":[],"route":"BZW- BYV+ AZV- BXW- AXY- AXW-","view":"BXY","shape":"2X1Y-1X1Z","rank":3,"minimum":6,"open":6,"ways":920,"buttons":920,"switches":1,"tasks":["X"],"leave":[],"firsts":["BXV+","BXV-","BXW+","BXW-","BXY+","BXY-","BXZ+","BXZ-","BYV+","BYV-","BYW+","BYW-","BZV+","BZV-","BZW+","BZW-"],"positions":8640},
+{"code":"5D-09","title":"A narrow stair","family":"spare","maneuver":"exchange","size":3,"start":[82,83,86,95,122],"goal":[198,201,120,93,94],"gaps":[],"route":"AXY+ BXV+ AXW- BZW-","view":"BXY","twins":["5D-10"],"shape":"1X1Y1Z1W","rank":4,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","X"],"leave":[],"firsts":["AXY+"],"positions":46080},
+{"code":"5D-10","title":"A broken tread","family":"spare","maneuver":"detour","size":3,"start":[82,83,86,95,122],"goal":[198,201,120,93,94],"gaps":[85],"route":"BXV- AXW+ BZW- BYV- BXY- BXY-","view":"AXW","twins":["5D-09"],"shape":"1X1Y1Z1W","rank":4,"minimum":6,"open":4,"ways":2913,"buttons":2913,"switches":2,"tasks":["X"],"leave":[],"firsts":["AWV+","AWV-","AXV+","AXV-","AXW+","AXZ+","AYV+","AYV-","AZV+","AZV-","BWV+","BWV-","BXV+","BXV-","BXW-","BXZ-","BYV+","BYV-","BYW+","BYW-","BYZ+","BYZ-","BZV+","BZV-","BZW+","BZW-"],"positions":44736},
+{"code":"5D-11","title":"A place to turn","family":"spare","maneuver":"flip","size":3,"start":[82,83,86,95,122],"goal":[100,99,102,93,120],"gaps":[],"route":"BXZ- AXZ-","view":"AXZ","shape":"1X1Y1Z1W","rank":4,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":1,"tasks":[],"leave":[],"firsts":["AXZ+","BXZ-"],"positions":46080},
+{"code":"5D-12","title":"Round the landing","family":"spare","maneuver":"excursion","size":3,"start":[82,83,86,95,122],"goal":[120,129,210,237,240],"gaps":[],"route":"BYW- AWV- BZW+ AXZ+ BXY- AXY+","view":"BYZ","shape":"1X1Y1Z1W","rank":4,"minimum":6,"open":6,"ways":12,"buttons":12,"switches":4,"tasks":["M","X"],"leave":[],"firsts":["AXV+","AYV+","BXY-","BYW-","BZV-"],"positions":46080},
+{"code":"5D-13","title":"At the center","family":"stairs","maneuver":"excursion","size":3,"start":[0,1,4,13,40,121],"goal":[26,25,52,43,40,121],"gaps":[],"route":"BYW+ BXZ- BXZ-","view":"BYZ","twins":["5D-14"],"shape":"1X1Y1Z1W1V","rank":5,"minimum":3,"open":3,"ways":6,"buttons":6,"switches":0,"tasks":[],"leave":[],"firsts":["BXZ+","BXZ-","BYW+"],"positions":1920},
+{"code":"5D-14","title":"A missing tread","family":"stairs","maneuver":"excursion","size":3,"start":[0,1,4,13,40,121],"goal":[26,25,52,43,40,121],"gaps":[6],"route":"BXZ- BYW+ BXZ-","view":"BYZ","twins":["5D-13"],"shape":"1X1Y1Z1W1V","rank":5,"minimum":3,"open":3,"ways":4,"buttons":4,"switches":0,"tasks":["M"],"leave":[],"firsts":["BXZ+","BXZ-"],"positions":1860},
+{"code":"5D-15","title":"Between floors","family":"stairs","maneuver":"cross","size":3,"start":[0,1,4,13,40,121],"goal":[8,7,4,31,112,121],"gaps":[],"route":"BWV+ BZW+ BXY- BXY-","view":"BYZ","shape":"1X1Y1Z1W1V","rank":5,"minimum":4,"open":4,"ways":36,"buttons":36,"switches":0,"tasks":["X","L"],"leave":[{"pin":2,"held":null}],"firsts":["BWV+","BXY+","BXY-","BZV-","BZW+"],"positions":1920},
+{"code":"5D-16","title":"Round the center","family":"stairs","maneuver":"excursion","size":3,"start":[0,1,4,13,40,121],"goal":[26,25,22,13,94,121],"gaps":[],"route":"BWV+ BZW- BZW- BXY- BXY-","view":"BYZ","shape":"1X1Y1Z1W1V","rank":5,"minimum":5,"open":5,"ways":960,"buttons":960,"switches":0,"tasks":["X","L"],"leave":[{"pin":3,"held":null}],"firsts":["BWV+","BWV-","BXV+","BXV-","BXW+","BXW-","BXY+","BXY-","BXZ+","BXZ-","BYV+","BYV-","BYW+","BYW-","BYZ+","BYZ-","BZV+","BZV-","BZW+","BZW-"],"positions":1920},
+{"code":"5D-17","title":"One off center","family":"stairs","maneuver":"exchange","size":3,"start":[1,2,5,14,41,122],"goal":[169,168,165,174,93,120],"gaps":[],"route":"BWV- BXY- AXY-","view":"AXV","twins":["5D-18","5D-21"],"shape":"1X1Y1Z1W1V","rank":5,"minimum":3,"open":3,"ways":6,"buttons":6,"switches":1,"tasks":[],"leave":[],"firsts":["AXY+","BWV-","BXY-"],"positions":1920},
+{"code":"5D-18","title":"A false step","family":"stairs","maneuver":"exchange","size":3,"start":[1,2,5,14,41,122],"goal":[169,168,165,174,93,120],"gaps":[167],"route":"AXY+ BWV- BXY+","view":"AXV","twins":["5D-17"],"shape":"1X1Y1Z1W1V","rank":5,"minimum":3,"open":3,"ways":3,"buttons":3,"switches":1,"tasks":[],"leave":[],"firsts":["AXY+","BXY-"],"positions":1908},
+{"code":"5D-19","title":"A short climb","family":"stairs","maneuver":"excursion","size":3,"start":[1,2,5,14,41,122],"goal":[25,22,23,50,41,122],"gaps":[],"route":"BZW+ BXY-","view":"BYZ","shape":"1X1Y1Z1W1V","rank":5,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":[],"leave":[],"firsts":["BXY-","BZW+"],"positions":1920},
+{"code":"5D-20","title":"Five in a row","family":"stairs","maneuver":"cross","size":3,"start":[1,2,5,14,41,122],"goal":[187,214,211,202,203,122],"gaps":[],"route":"BZV- BZV- AXW+ BXY+ AXY+","view":"BYV","shape":"1X1Y1Z1W1V","rank":5,"minimum":5,"open":5,"ways":960,"buttons":960,"switches":0,"tasks":["X"],"leave":[],"firsts":["AXV+","AXW+","AXY+","AXZ+","BWV+","BWV-","BXV-","BXW-","BXY-","BXZ-","BYV+","BYV-","BYW+","BYW-","BYZ+","BYZ-","BZV+","BZV-","BZW+","BZW-"],"positions":1920},
+{"code":"5D-21","title":"Move the bend","family":"stairs","maneuver":"exchange","size":3,"start":[1,2,11,14,41,122],"goal":[169,168,177,174,93,120],"gaps":[],"route":"BWV- BXY- AXY-","view":"AXV","twins":["5D-22","5D-17"],"shape":"1X1Y1Z1W1V","rank":5,"minimum":3,"open":3,"ways":6,"buttons":6,"switches":1,"tasks":[],"leave":[],"firsts":["AXY+","BWV-","BXY-"],"positions":1920},
+{"code":"5D-22","title":"Mind your step","family":"stairs","maneuver":"exchange","size":3,"start":[1,2,11,14,41,122],"goal":[169,168,177,174,93,120],"gaps":[175],"route":"BXY- AXY- BWV-","view":"AXV","twins":["5D-21"],"shape":"1X1Y1Z1W1V","rank":5,"minimum":3,"open":3,"ways":2,"buttons":2,"switches":1,"tasks":[],"leave":[],"firsts":["AXY+","BXY-"],"positions":1872},
+{"code":"5D-23","title":"Two at once","family":"stairs","maneuver":"flip","size":3,"start":[1,2,11,14,41,122],"goal":[25,26,17,14,41,122],"gaps":[],"route":"BYZ- BYZ-","view":"BYZ","shape":"1X1Y1Z1W1V","rank":5,"minimum":2,"open":2,"ways":2,"buttons":2,"switches":0,"tasks":[],"leave":[],"firsts":["BYZ+","BYZ-"],"positions":1920},
+{"code":"5D-24","title":"Last landing","family":"stairs","maneuver":"cross","size":3,"start":[1,2,11,14,41,122],"goal":[7,16,97,94,95,122],"gaps":[],"route":"BZV+ BZW- AXZ+ BXY+ AXY+","view":"BYV","shape":"1X1Y1Z1W1V","rank":5,"minimum":5,"open":5,"ways":2048,"buttons":2048,"switches":0,"tasks":["X"],"leave":[],"firsts":["AXV+","AXW+","AXY+","AXZ+","BWV+","BWV-","BXV-","BXW-","BXY-","BXZ-","BYV+","BYV-","BYW+","BYW-","BYZ+","BYZ-","BZV+","BZV-","BZW+","BZW-"],"positions":1920},
+{"code":"5D-25","title":"A first stride","family":"walk","maneuver":"walk","size":3,"start":[0,1,4,13,40,121,120],"goal":[10,11,14,23,50,131,130],"gaps":[],"route":"BXZ+ AXZ-","view":"BXZ","twins":["5D-26"],"shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"firsts":["BXZ+"],"positions":30720},
+{"code":"5D-26","title":"At the curb","family":"walk","maneuver":"detour","size":3,"start":[0,1,4,13,40,121,120],"goal":[10,11,14,23,50,131,130],"gaps":[19],"route":"BXY+ BYZ- AYZ+ AXY-","view":"BXY","twins":["5D-25"],"shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":4,"open":2,"ways":24,"buttons":24,"switches":1,"tasks":[],"leave":[],"firsts":["BWV+","BWV-","BXV+","BXW+","BXY+","BYV+","BYV-","BYW+","BYW-","BYZ+","BZV-","BZW-"],"positions":30360},
+{"code":"5D-27","title":"By the wall","family":"walk","maneuver":"reach","size":3,"start":[0,1,4,13,40,121,120],"goal":[12,3,6,7,34,115,124],"gaps":[],"route":"BXY+ AXY- BXZ-","view":"BYZ","twins":["5D-31"],"shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P"],"leave":[],"firsts":["BXY+"],"positions":30720},
+{"code":"5D-28","title":"Six links across","family":"walk","maneuver":"cross","size":3,"start":[0,1,4,13,40,121,120],"goal":[120,121,94,175,184,187,186],"gaps":[],"route":"BYV- BXW+ AWV- BZV+ AXZ- BXY- AXY+","view":"BXV","shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":7,"open":7,"ways":30,"buttons":30,"switches":5,"tasks":["X"],"leave":[],"firsts":["BXV+","BXW+","BXY+","BXZ+","BYV-","BZV+"],"positions":30720},
+{"code":"5D-29","title":"A step to spare","family":"walk","maneuver":"excursion","size":3,"start":[1,2,5,14,41,122,121],"goal":[121,148,147,66,57,54,27],"gaps":[],"route":"AXY+ BYV+ AZV- BZW+","view":"BXW","twins":["5D-30"],"shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","X"],"leave":[],"firsts":["AXY+"],"positions":30720},
+{"code":"5D-30","title":"Underfoot","family":"walk","maneuver":"detour","size":3,"start":[1,2,5,14,41,122,121],"goal":[121,148,147,66,57,54,27],"gaps":[4],"route":"AXV+ BZV- AZW+ BYW- AYW+ AXY+","view":"BXW","twins":["5D-29"],"shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":6,"open":4,"ways":240,"buttons":240,"switches":3,"tasks":["X"],"leave":[],"firsts":["AXV+","AXW+","AXZ+","BWV+","BWV-","BXV+","BXV-","BXW+","BXW-","BXY+","BXZ+","BYV+","BYV-","BYW+","BYW-","BYZ+","BYZ-","BZV+","BZV-","BZW+","BZW-"],"positions":30000},
+{"code":"5D-31","title":"One place over","family":"walk","maneuver":"reach","size":3,"start":[1,2,5,14,41,122,121],"goal":[13,4,7,8,35,116,125],"gaps":[],"route":"AXZ+ BYZ- AYZ- AXY- AXY-","view":"BYZ","twins":["5D-27"],"shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":5,"open":5,"ways":258,"buttons":258,"switches":2,"tasks":[],"leave":[],"firsts":["AXV+","AXW+","AXY+","AXZ+","BXY+","BXY-","BXZ+","BXZ-","BYV+","BYW+","BYZ+","BYZ-","BZV+","BZW+"],"positions":30720},
+{"code":"5D-32","title":"Out and about","family":"walk","maneuver":"exchange","size":3,"start":[1,2,5,14,41,122,121],"goal":[121,122,119,146,227,218,217],"gaps":[],"route":"BXW- AZW+ BZV+ AYV- AXV+ BXY-","view":"BWV","shape":"1X1Y1Z1W1V-1X","rank":5,"minimum":6,"open":6,"ways":28,"buttons":28,"switches":4,"tasks":["X"],"leave":[],"firsts":["AXW+","AXY+","AXZ+","BXV-","BXW-","BYV-","BYW-"],"positions":30720},
+{"code":"5D-33","title":"Two steps back","family":"walk","maneuver":"cross","size":3,"start":[4,5,8,17,44,43,124,121],"goal":[94,121,124,123,42,15,6,3],"gaps":[],"route":"AXZ+ BZV+ AWV-","view":"AXY","twins":["5D-34"],"shape":"1X1Y1Z1W-1X1V-1Y","rank":5,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","M"],"leave":[],"firsts":["AXZ+"],"positions":30720},
+{"code":"5D-34","title":"A broken path","family":"walk","maneuver":"detour","size":3,"start":[4,5,8,17,44,43,124,121],"goal":[94,121,124,123,42,15,6,3],"gaps":[13],"route":"AYZ+ BXV+ AWV- BXZ+ AXY-","view":"AXY","twins":["5D-33"],"shape":"1X1Y1Z1W-1X1V-1Y","rank":5,"minimum":5,"open":3,"ways":171,"buttons":200,"switches":2,"tasks":[],"leave":[],"firsts":["AXV+","AXW+","AXY-","AYV+","AYZ+","BWV+","BWV-","BXV+","BXV-","BXW-","BXY-","BXZ+","BYV+","BYV-","BYW+","BYZ+","BZV+","BZV-","BZW+","BZW-"],"positions":28800},
+{"code":"5D-35","title":"A sidestep","family":"walk","maneuver":"walk","size":3,"start":[4,5,8,17,44,43,124,121],"goal":[84,85,88,97,124,123,204,201],"gaps":[],"route":"BXV- AXV+","view":"AXV","shape":"1X1Y1Z1W-1X1V-1Y","rank":5,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":["M"],"leave":[],"firsts":["BXV-"],"positions":30720},
+{"code":"5D-36","title":"Cross the square","family":"walk","maneuver":"excursion","size":3,"start":[4,5,8,17,44,43,124,121],"goal":[122,125,124,205,178,175,184,185],"gaps":[],"route":"BYV- AZV+ BZW+ AZW+ BXY+ AXZ-","view":"AXY","shape":"1X1Y1Z1W-1X1V-1Y","rank":5,"minimum":6,"open":6,"ways":374,"buttons":416,"switches":2,"tasks":["M","X"],"leave":[],"firsts":["AXY+","AYV+","AYW+","AYZ+","BWV-","BXV+","BXW+","BXY+","BXZ+","BYV-","BYZ-","BZW+"],"positions":30720},
+{"code":"5D-37","title":"Over the stile","family":"span","maneuver":"swing","size":3,"start":[1,2,5,3,12,9,36,117],"goal":[123,132,51,33,6,87,88,85],"gaps":[],"route":"BYZ+ AXZ+ BXW- AYW+ BYV+","view":"BYV","twins":["5D-38"],"shape":"1X1Y-2X1Z-1Y1W1V","rank":5,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":4,"tasks":["P","X"],"leave":[],"firsts":["BYZ+"],"positions":15360},
+{"code":"5D-38","title":"Another crossing","family":"span","maneuver":"detour","size":3,"start":[1,2,5,3,12,9,36,117],"goal":[123,132,51,33,6,87,88,85],"gaps":[13],"route":"BYW+ AZW- AYZ- BYZ- AXZ+ BXV- BXY-","view":"BYV","twins":["5D-37"],"shape":"1X1Y-2X1Z-1Y1W1V","rank":5,"minimum":7,"open":5,"ways":711,"buttons":711,"switches":4,"tasks":["X"],"leave":[],"firsts":["BWV+","BWV-","BYV+","BYW+","BZV+","BZV-","BZW+","BZW-"],"positions":14304},
+{"code":"5D-39","title":"Without tipping","family":"span","maneuver":"walk","size":3,"start":[1,2,5,3,12,9,36,117],"goal":[85,86,89,87,96,93,120,201],"gaps":[],"route":"BYV+ AYV-","view":"BYV","shape":"1X1Y-2X1Z-1Y1W1V","rank":5,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"firsts":["BYV+"],"positions":15360},
+{"code":"5D-40","title":"Across the field","family":"span","maneuver":"cross","size":3,"start":[1,2,5,3,12,9,36,117],"goal":[123,132,129,111,138,141,222,223],"gaps":[],"route":"BYV+ AYV+ BYZ+ AXZ+ BXW- AYW- AXV+","view":"BYZ","shape":"1X1Y-2X1Z-1Y1W1V","rank":5,"minimum":7,"open":7,"ways":90,"buttons":90,"switches":5,"tasks":["X"],"leave":[],"firsts":["BWV+","BWV-","BYV+","BYW+","BYZ+","BZW+","BZW-"],"positions":15360},
+{"code":"5D-41","title":"A long second","family":"span","maneuver":"swing","size":3,"start":[1,2,8,17,14,41,40,121],"goal":[7,4,22,49,40,41,44,125],"gaps":[],"route":"BYZ+ AXY- AXW-","view":"BXY","twins":["5D-42"],"shape":"1X2Y1Z-1Y1W-1X1V","rank":5,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":1,"tasks":["L"],"leave":[{"pin":5,"held":null}],"firsts":["BYZ+"],"positions":15360},
+{"code":"5D-42","title":"Hold the line","family":"span","maneuver":"detour","size":3,"start":[1,2,8,17,14,41,40,121],"goal":[7,4,22,49,40,41,44,125],"gaps":[26],"route":"BYW- BZW+ BXY- BXY- AXY+","view":"BXY","twins":["5D-41"],"shape":"1X2Y1Z-1Y1W-1X1V","rank":5,"minimum":5,"open":3,"ways":155,"buttons":155,"switches":1,"tasks":["L"],"leave":[{"pin":5,"held":null}],"firsts":["AXW+","AXZ+","BWV+","BWV-","BXW+","BXW-","BXY+","BXY-","BXZ-","BYV+","BYV-","BYW+","BYW-","BYZ-","BZV-","BZW-"],"positions":15240},
+{"code":"5D-43","title":"Beneath the bar","family":"span","maneuver":"excursion","size":3,"start":[1,2,8,17,14,41,40,121],"goal":[93,120,122,125,124,43,16,7],"gaps":[],"route":"BXY- AYZ- BZV+ AWV-","view":"BXY","shape":"1X2Y1Z-1Y1W-1X1V","rank":5,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M","X"],"leave":[],"firsts":["BXY-"],"positions":15360},
+{"code":"5D-44","title":"A full swing","family":"span","maneuver":"cross","size":3,"start":[1,2,8,17,14,41,40,121],"goal":[125,124,118,91,94,13,14,23],"gaps":[],"route":"BXV+ AWV- BZW- BYZ- BYZ- AXZ-","view":"BXY","shape":"1X2Y1Z-1Y1W-1X1V","rank":5,"minimum":6,"open":6,"ways":60,"buttons":60,"switches":3,"tasks":["M","X"],"leave":[],"firsts":["BXV+","BXW+","BXY+","BXY-","BXZ+","BXZ-","BYZ+","BYZ-"],"positions":15360},
+{"code":"5D-45","title":"Two spans","family":"span","maneuver":"swing","size":3,"start":[81,83,89,98,125],"goal":[83,137,135,54,63],"gaps":[],"route":"BZW- AWV+ BXW+ AXY+","view":"BZW","twins":["5D-46"],"shape":"2X2Y1Z1W","rank":4,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","X"],"leave":[],"firsts":["BZW-"],"positions":11520},
+{"code":"5D-46","title":"Twin bridges","family":"span","maneuver":"detour","size":3,"start":[81,83,89,98,125],"goal":[83,137,135,54,63],"gaps":[143],"route":"BZW+ BZW+ AWV+ BXW+ AXY+ BZV+","view":"BZW","twins":["5D-45"],"shape":"2X2Y1Z1W","rank":4,"minimum":6,"open":4,"ways":1,"buttons":1,"switches":4,"tasks":["P","M","X"],"leave":[],"firsts":["BZW+"],"positions":11040},
+{"code":"5D-47","title":"A spare length","family":"span","maneuver":"exchange","size":3,"start":[81,83,89,98,125],"goal":[101,83,81,162,189],"gaps":[],"route":"AZV+ BXZ- AXY+","view":"BZW","shape":"2X2Y1Z1W","rank":4,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P"],"leave":[],"firsts":["AZV+"],"positions":11520},
+{"code":"5D-48","title":"End to end","family":"span","maneuver":"cross","size":3,"start":[81,83,89,98,125],"goal":[125,123,117,126,153],"gaps":[],"route":"BWV- AZW+ AXZ+ BXY+ AXY+ AXZ+ BZV- AZW-","view":"BZW","shape":"2X2Y1Z1W","rank":4,"minimum":8,"open":8,"ways":736,"buttons":736,"switches":3,"tasks":["X"],"leave":[],"firsts":["AWV+","AWV-","AZV+","AZV-","BWV+","BWV-","BZV+","BZV-","BZW+","BZW-"],"positions":11520},
+{"code":"5D-49","title":"High and wide","family":"unequal","maneuver":"exchange","size":4,"start":[0,3,15,47,111,367],"goal":[208,211,223,735,719,655],"gaps":[],"route":"BZW- AZV+ AZW+ AZV+","view":"BZW","twins":["5D-50"],"shape":"3X3Y2Z1W1V","rank":5,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"firsts":["BZW-"],"positions":216},
+{"code":"5D-50","title":"The first misstep","family":"unequal","maneuver":"retreat","size":4,"start":[0,3,15,47,111,367],"goal":[208,211,223,735,719,655],"gaps":[511],"route":"BZV- AZW+ AZV+ AZW+ BWV+ BZW+","view":"BZW","twins":["5D-49"],"shape":"3X3Y2Z1W1V","rank":5,"minimum":6,"open":4,"ways":5,"buttons":5,"switches":2,"tasks":["P","M","R"],"leave":[],"firsts":["BZV-"],"positions":211},
+{"code":"5D-51","title":"A little give","family":"unequal","maneuver":"walk","size":4,"start":[0,3,15,47,111,367],"goal":[128,131,143,175,239,495],"gaps":[],"route":"BWV+ AWV-","view":"BZW","shape":"3X3Y2Z1W1V","rank":5,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"firsts":["BWV+"],"positions":216},
+{"code":"5D-52","title":"The long way down","family":"unequal","maneuver":"excursion","size":4,"start":[0,3,15,47,111,367],"goal":[352,355,367,495,239,223],"gaps":[],"route":"BWV+ AWV- AZW- BWV+ AWV+ BZV- BZV- AZV+","view":"BZW","shape":"3X3Y2Z1W1V","rank":5,"minimum":8,"open":8,"ways":82,"buttons":82,"switches":2,"tasks":["P"],"leave":[],"firsts":["BWV+","BWV-"],"positions":216},
+{"code":"5D-53","title":"Three at the front","family":"unequal","maneuver":"excursion","size":4,"start":[0,3,11,43,107,363],"goal":[968,971,459,491,427,423],"gaps":[],"route":"BYW- AYV+ AYW+ BYV- AYW-","view":"BWV","twins":["5D-54"],"shape":"3X2Y2Z1W1V","rank":5,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":3,"tasks":["P","M"],"leave":[],"firsts":["BYW-"],"positions":3456},
+{"code":"5D-54","title":"At arm’s length","family":"unequal","maneuver":"retreat","size":4,"start":[0,3,11,43,107,363],"goal":[968,971,459,491,427,423],"gaps":[359],"route":"BWV- AWV+ AYV- AWV+ AYV- BWV- BYW-","view":"BWV","twins":["5D-53"],"shape":"3X2Y2Z1W1V","rank":5,"minimum":7,"open":5,"ways":4,"buttons":4,"switches":2,"tasks":["P","M","R"],"leave":[],"firsts":["BWV-"],"positions":3408},
+{"code":"5D-55","title":"Two by two","family":"unequal","maneuver":"exchange","size":4,"start":[0,3,11,43,107,363],"goal":[268,271,783,815,879,875],"gaps":[],"route":"BWV- AWV+ BYV+","view":"BYV","shape":"3X2Y2Z1W1V","rank":5,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P"],"leave":[],"firsts":["BWV-"],"positions":3456},
+{"code":"5D-56","title":"The last corner","family":"unequal","maneuver":"cross","size":4,"start":[0,3,11,43,107,363],"goal":[600,603,731,763,759,1015],"gaps":[],"route":"BZV- BZW- AZW+ BYW+ AYZ+ BYV+ AYZ+ BYV- AYV-","view":"BZV","shape":"3X2Y2Z1W1V","rank":5,"minimum":9,"open":9,"ways":558,"buttons":558,"switches":3,"tasks":[],"leave":[],"firsts":["BWV+","BWV-","BZV-","BZW-"],"positions":3456},
+{"code":"5D-57","title":"The high road","family":"unequal","maneuver":"cross","size":4,"start":[256,259,267,315,379],"goal":[303,495,463,460,716],"gaps":[],"route":"BYW- AYV+ AYW+ BXW+ AXZ+ BYZ-","view":"BYW","twins":["5D-58"],"shape":"3X2Y3Z1W","rank":4,"minimum":6,"open":6,"ways":1,"buttons":1,"switches":4,"tasks":["P","X"],"leave":[],"firsts":["BYW-"],"positions":23040},
+{"code":"5D-58","title":"The low road","family":"unequal","maneuver":"detour","size":4,"start":[256,259,267,315,379],"goal":[303,495,463,460,716],"gaps":[452],"route":"AYV+ BYZ+ AZV+ BZW+ AZV- AZW- BXW+ AXY-","view":"AWV","twins":["5D-57"],"shape":"3X2Y3Z1W","rank":4,"minimum":8,"open":6,"ways":116,"buttons":116,"switches":3,"tasks":["X"],"leave":[],"firsts":["AWV+","AWV-","AYV+","BWV+","BWV-","BYV-"],"positions":22920},
+{"code":"5D-59","title":"An uneven pair","family":"unequal","maneuver":"swing","size":4,"start":[256,259,267,315,379],"goal":[451,259,267,264,520],"gaps":[],"route":"AWV+ BXW- AXZ+","view":"BYW","shape":"3X2Y3Z1W","rank":4,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P"],"leave":[],"firsts":["AWV+"],"positions":23040},
+{"code":"5D-60","title":"Far afield","family":"unequal","maneuver":"excursion","size":4,"start":[256,259,267,315,379],"goal":[926,914,786,18,17],"gaps":[],"route":"AYV+ BXY- AXW+ BWV+ AZV- BXZ+ AXZ-","view":"BYW","shape":"3X2Y3Z1W","rank":4,"minimum":7,"open":7,"ways":1,"buttons":1,"switches":6,"tasks":["P","X"],"leave":[],"firsts":["AYV+"],"positions":23040},
+{"code":"5D-61","title":"Nine in step","family":"loop","maneuver":"walk","size":3,"start":[0,1,4,13,40,121,120,117,108,81],"goal":[82,83,86,95,122,203,202,199,190,163],"gaps":[],"route":"BXV+ AXV-","view":"BXV","twins":["5D-62"],"shape":"1X1Y1Z1W1V-1X-1Y-1Z-1W","rank":5,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"firsts":["BXV+"],"positions":30720},
+{"code":"5D-62","title":"An uneven stride","family":"loop","maneuver":"detour","size":3,"start":[0,1,4,13,40,121,120,117,108,81],"goal":[82,83,86,95,122,203,202,199,190,163],"gaps":[166],"route":"BZV+ AXV- BZV+ BXV- AXV- AXZ-","view":"BWV","twins":["5D-61"],"shape":"1X1Y1Z1W1V-1X-1Y-1Z-1W","rank":5,"minimum":6,"open":2,"ways":82,"buttons":180,"switches":1,"tasks":[],"leave":[],"firsts":["BWV+","BZV+"],"positions":29520},
+{"code":"5D-63","title":"The long loop","family":"loop","maneuver":"excursion","size":3,"start":[0,1,4,13,40,121,120,117,108,81],"goal":[88,169,170,167,194,203,122,121,124,97],"gaps":[],"route":"BXV+ AXY- BYZ- AYZ+ BYZ+","view":"BYV","shape":"1X1Y1Z1W1V-1X-1Y-1Z-1W","rank":5,"minimum":5,"open":5,"ways":1,"buttons":1,"switches":4,"tasks":["P"],"leave":[],"firsts":["BXV+"],"positions":30720},
+{"code":"5D-64","title":"Nine lives","family":"loop","maneuver":"cross","size":3,"start":[0,1,4,13,40,121,120,117,108,81],"goal":[52,49,40,121,148,147,150,159,78,51],"gaps":[],"route":"BYV+ AYZ- BZW- AZW+ BZV+ AYV+ AXY+ BXY- AXY-","view":"BWV","shape":"1X1Y1Z1W1V-1X-1Y-1Z-1W","rank":5,"minimum":9,"open":9,"ways":118,"buttons":185,"switches":6,"tasks":["X"],"leave":[],"firsts":["BXV+","BYV+","BZV+"],"positions":30720},
+{"code":"5D-65","title":"The open seam","family":"loop","maneuver":"excursion","size":3,"start":[81,82,85,94,121,120,117,108],"goal":[113,140,139,148,145,118,119,110],"gaps":[],"route":"BXW+ AXY- BXY+ AXY+","view":"BXW","twins":["5D-66"],"shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":4,"open":4,"ways":1,"buttons":1,"switches":3,"tasks":["P","M"],"leave":[],"firsts":["BXW+"],"positions":46080},
+{"code":"5D-66","title":"The backstitch","family":"loop","maneuver":"detour","size":3,"start":[81,82,85,94,121,120,117,108],"goal":[113,140,139,148,145,118,119,110],"gaps":[109],"route":"BYW+ AXY+ AYW+ BXY- BXY- AXY+","view":"BZW","twins":["5D-65"],"shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":6,"open":4,"ways":19,"buttons":32,"switches":3,"tasks":["P"],"leave":[],"firsts":["BYW+"],"positions":43392},
+{"code":"5D-67","title":"Close at hand","family":"loop","maneuver":"exchange","size":3,"start":[81,82,85,94,121,120,117,108],"goal":[85,82,83,92,119,122,121,112],"gaps":[],"route":"BXW+ AXY- BYW+","view":"BXW","shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":3,"open":3,"ways":1,"buttons":1,"switches":2,"tasks":["P","M","L"],"leave":[{"pin":1,"held":null}],"firsts":["BXW+"],"positions":46080},
+{"code":"5D-68","title":"The seventh link","family":"loop","maneuver":"cross","size":3,"start":[81,82,85,94,121,120,117,108],"goal":[35,116,125,124,97,16,7,8],"gaps":[],"route":"BXW+ AXY- AXZ+ BXY+ AXY- BYV+ AWV+","view":"BZW","shape":"1X1Y1Z1W-1X-1Y-1Z","rank":4,"minimum":7,"open":7,"ways":2,"buttons":4,"switches":5,"tasks":["P","M","X"],"leave":[],"firsts":["BXW+"],"positions":46080},
+{"code":"5D-69","title":"A folded loop","family":"loop","maneuver":"swing","size":3,"start":[108,110,113,111,120,117],"goal":[118,124,151,145,154,127],"gaps":[],"route":"AYW+ AXY+ BXZ+ AXZ-","view":"BYZ","twins":["5D-70"],"shape":"2X1Y-2X1Z-1Y","rank":3,"minimum":4,"open":4,"ways":1,"buttons":4,"switches":1,"tasks":[],"leave":[],"firsts":["AYW+","BYW+"],"positions":8640},
+{"code":"5D-70","title":"Thread the gap","family":"loop","maneuver":"detour","size":3,"start":[108,110,113,111,120,117],"goal":[118,124,151,145,154,127],"gaps":[137],"route":"AYV+ AXY+ AWV- BXZ+ AXZ-","view":"BYZ","twins":["5D-69"],"shape":"2X1Y-2X1Z-1Y","rank":3,"minimum":5,"open":4,"ways":8,"buttons":56,"switches":1,"tasks":["M","X"],"leave":[],"firsts":["AYV+","AYV-","BYV+","BYV-","BZV+","BZV-"],"positions":8424},
+{"code":"5D-71","title":"Side by side","family":"loop","maneuver":"walk","size":3,"start":[108,110,113,111,120,117],"goal":[120,122,125,123,132,129],"gaps":[],"route":"BYZ+ AYZ-","view":"BYZ","shape":"2X1Y-2X1Z-1Y","rank":3,"minimum":2,"open":2,"ways":1,"buttons":1,"switches":1,"tasks":[],"leave":[],"firsts":["BYZ+"],"positions":8640},
+{"code":"5D-72","title":"The long stride","family":"loop","maneuver":"excursion","size":3,"start":[108,110,113,111,120,117],"goal":[158,156,129,131,128,155],"gaps":[],"route":"AYW- AXY+ BXZ+ AXW- BXW+ AXZ- AXY+ BYZ+","view":"BYZ","shape":"2X1Y-2X1Z-1Y","rank":3,"minimum":8,"open":8,"ways":1,"buttons":8,"switches":4,"tasks":["P","M"],"leave":[],"firsts":["AYW-","BYW-"],"positions":8640}
+]
+</script>
+<!-- QUARTER TURNS | CAMPAIGN
+  The course lists puzzle codes in order. Each optional branch has a title,
+  an anchor puzzle ("after") and a list of ids. Puzzle order on disk is free.
+  Keep the same code when polishing prose. Use a new one for a new problem.
+  size is the number of sockets along each axis. Number the sockets from 0,
+  X fastest. List pins from A to B. AXY+ is a counterclockwise quarter turn
+  about A in XY. The opening view can differ from the first optimal move.
+  ask appears on the board. clue and follow belong to Hint. after is shown
+  on success. Run the checks after editing. -->
+<script id="course" type="application/json">["2C-TURN","2C-PIVOT","2C-WALK","2B-ELBOW","2B-SIDES","2C-HALF","2C-GAP","2C-WIDE","2B-CROOK","2B-OPEN","3C-SLICE","3T-MIRROR","3B-STAIRS","3B-SPAN","3C-LIFT","3C-SPAN","3C-BRIDGE","3B-HINGE","3C-SHIFT","3B-NEAR","3B-FAR","3T-ROOM","3B-LENGTHS","3T-PACE","3B-OPEN","4T-PANE","4C-OPEN","4T-MIRROR","4C-LIFT","4C-FOLLOW","4C-CHAIN","4C-OTHER","4T-PAIR","4B-REVERSE","4B-SHORT","4C-SWAP","4C-STEP","4C-WALK","4B-TWO","4T-PACE","4B-OPEN","5T-LAYER","5C-OPEN","5T-MIRROR","5C-LIFT","5C-FOLLOW","5C-BEND","5C-CHAIN","5C-OTHER","5T-PAIR","5B-EVEN","5B-RETURN","5C-WALK","5B-SWING","5T-ROOM","5B-ROOM","5C-AXES","5T-PACE","5B-OPEN"]</script>
+<script id="branches" type="application/json">[{"after":"2C-GAP","title":"Round the corner","ids":["2C-CORNER"]},{"after":"2C-WIDE","title":"The scenic route","ids":["2C-MIDDLE","2C-PASS","2C-COAST","2C-WALL"]},{"after":"3C-SLICE","title":"The short end","ids":["3C-OPEN","3C-GAP"]},{"after":"3C-BRIDGE","title":"Beyond the bridge","ids":["3C-REACH","3C-AROUND","3C-AFTER","3C-HOME","3C-RETURN","3C-FLIP"]},{"after":"4C-CHAIN","title":"From the far end","ids":["4C-SEAT"]},{"after":"4C-OTHER","title":"A different gap","ids":["4C-PASS","4C-AXES","4C-FALSE"]},{"after":"4C-WALK","title":"The long flip","ids":["4C-FLIP"]},{"after":"5C-OTHER","title":"Two gaps","ids":["5C-GAPS"]},{"after":"5C-WALK","title":"The short end","ids":["5C-LAST"]},{"after":"5C-AXES","title":"The long flip","ids":["5C-FLIP"]}]</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-TURN">
+{"code":"2C-TURN","start":[4,5],"goal":[4,7],"gaps":[],"size":3,"route":"AXY+","title":"A quarter turn","view":"AXY","clue":"A is already in its ring.","ask":"Put each pin in its ring."}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-PIVOT">
+{"code":"2C-PIVOT","start":[4,5],"goal":[2,5],"gaps":[],"size":3,"route":"BXY+","title":"The other end","view":"AXY","clue":"Which pin is already in its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-WALK">
+{"code":"2C-WALK","start":[4,5],"goal":[6,7],"gaps":[],"size":3,"route":"AXY+ BXY-","title":"One step","view":"AXY","clue":"Which pin can you put in its ring in one turn?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2B-ELBOW">
+{"code":"2B-ELBOW","title":"An elbow","size":3,"start":[0,1,4],"goal":[2,5,4],"gaps":[],"route":"BXY+","view":"BXY","clue":"Follow pin 1."}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2B-SIDES">
+{"code":"2B-SIDES","start":[1,2,5],"goal":[7,6,3],"gaps":[],"size":3,"route":"BXY- AXY-","title":"Opposite corners","view":"AXY","clue":"Can you put either end straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-HALF">
+{"code":"2C-HALF","start":[4,5],"goal":[4,3],"gaps":[],"size":3,"route":"AXY+ AXY+","title":"About face","view":"AXY","clue":"Where can B stop halfway round?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-GAP">
+{"code":"2C-GAP","start":[4,5],"goal":[4,3],"gaps":[7],"size":3,"route":"AXY- AXY-","title":"A missing socket","view":"AXY","clue":"Can B still go either way?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-WIDE">
+{"code":"2C-WIDE","start":[10,5],"goal":[10,15],"gaps":[],"size":5,"route":"AXY+ AXY+","title":"At the edge","view":"AXY","clue":"Which way can B go without leaving the board?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2B-CROOK">
+{"code":"2B-CROOK","start":[0,2,7,6,11],"goal":[22,12,13,18,19],"gaps":[],"size":5,"route":"BXY+ BXY+ AXY+","title":"A longer arm","view":"BXY","clue":"Can you get A into its ring without moving B?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2B-OPEN">
+{"code":"2B-OPEN","start":[0,1,4,3],"goal":[8,7,4,5],"gaps":[],"size":3,"route":"BXY+ AXY- AXY- BXY-","title":"Almost a square","view":"BXY","clue":"Can you pivot about the center of the board?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-SLICE">
+{"code":"3C-SLICE","title":"Three panes","size":3,"start":[12,14,17],"goal":[12,14,23],"gaps":[],"view":"AYZ","route":"AYZ+","clue":"If you pivot about A in YZ, which other pin stays put?","ask":"Imagine the three panes stacked one behind another. The axis of rotation passes through the pivot at right angles to the panes."}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3T-MIRROR">
+{"code":"3T-MIRROR","title":"Turn the elbow over","size":3,"start":[9,10,13],"goal":[11,10,13],"gaps":[],"route":"BXZ+ BXZ+","view":"BXY","clue":"Can you move A without moving pin 1?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3B-STAIRS">
+{"code":"3B-STAIRS","title":"One more step","size":3,"start":[0,1,4,13],"goal":[0,9,10,13],"gaps":[],"route":"BXZ+ BXY-","view":"BXY","clue":"Can you get one of the links pointing the right way?","follow":["One link now points the right way. Can you turn the other two without changing that?"],"followAnyOpening":true}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3B-SPAN">
+{"code":"3B-SPAN","title":"From wall to wall","size":3,"start":[0,2,5,14],"goal":[24,26,23,14],"gaps":[],"route":"BYZ- BYZ-","view":"BYZ","clue":"Which link already points the right way?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-LIFT">
+{"code":"3C-LIFT","title":"The long end","size":3,"start":[12,14,17],"goal":[6,8,17],"gaps":[5],"view":"BYZ","route":"BYZ+","clue":"Where is the pivot in A’s pane?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-SPAN">
+{"code":"3C-SPAN","title":"Across the gap","size":3,"start":[6,8,17],"goal":[2,8,17],"gaps":[5],"view":"BXY","route":"BXY+","clue":"Only the pins need sockets."}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-BRIDGE">
+{"code":"3C-BRIDGE","title":"The bridge","size":3,"start":[12,14,17],"goal":[2,8,17],"gaps":[5],"view":"BYZ","route":"BYZ+ BXY+","clue":"Can you put pin 1 in its ring first?","follow":["In which view are A and its ring in the same pane?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3B-HINGE">
+{"code":"3B-HINGE","title":"Back across","size":3,"start":[1,2,5,3,12,9],"goal":[17,8,5,23,22,25],"gaps":[],"route":"BYZ+ AXZ- AXY- AXY- BXY+","view":"BYZ","clue":"Where will A land?","follow":["Can you put the long link in place?","Can you get B into its ring without changing the direction of the long link?","What if you make the same turn again?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-SHIFT">
+{"code":"3C-SHIFT","title":"One step","size":3,"start":[2,8,17],"goal":[10,16,25],"gaps":[5],"view":"BXZ","route":"BXZ- AXZ+","clue":"Which end can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3B-NEAR">
+{"code":"3B-NEAR","title":"Mind the gap","size":3,"start":[13,14,17,26,25,22],"goal":[3,4,7,16,15,12],"gaps":[21],"route":"AXZ+ BXZ-","view":"AXZ","clue":"Which end can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3B-FAR">
+{"code":"3B-FAR","title":"Just one bend","size":3,"start":[13,14,23,26,25,22],"goal":[3,4,13,16,15,12],"gaps":[21],"route":"AYZ- AXY+ BXY- BYZ+","view":"AXZ","clue":"Can you get B into its ring in two turns?","follow":["In which view are B and its ring in the same pane?","Can you put pin 2 in its ring without moving B?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3T-ROOM">
+{"code":"3T-ROOM","title":"Room to walk","size":5,"start":[0,3,13,38],"goal":[80,83,93,118],"gaps":[],"route":"BYZ- AYZ+","view":"BYZ","clue":"Which end can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3B-LENGTHS">
+{"code":"3B-LENGTHS","title":"Three, two, one","size":5,"start":[0,3,13,38],"goal":[4,79,89,88],"gaps":[],"route":"BXZ- AXY+ BYZ- AXZ+ BXY+ AYZ+ BXZ+","view":"BYZ","clue":"Which turn changes the direction of the longest link?","follow":["Can you move B without moving pin 1?","Can you get A to the center of a face?","Can you get pin 2 to the bottom of its XZ pane?","Can you get A into the same XZ pane as its ring?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3T-PACE">
+{"code":"3T-PACE","title":"A short stride","size":3,"start":[0,1,4,13,12,9],"goal":[10,9,12,3,4,1],"gaps":[],"route":"BXZ+ AXZ+","view":"BXZ","clue":"Which end can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3B-OPEN">
+{"code":"3B-OPEN","title":"Five links","size":3,"start":[0,1,4,13,12,9],"goal":[26,23,22,13,16,17],"gaps":[],"route":"BXZ+ AXY- BXY+ BXY+ AXZ+ AXY+ BXZ-","view":"BXZ","clue":"Can you get B to the center of the board in two turns?","follow":["In which view is B in the middle pane?","Can you take A halfway round B in XY?","What if you make the same turn again?","Can you turn the wire without moving either end?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4T-PANE">
+{"code":"4T-PANE","title":"Into W","size":3,"start":[39,40,49],"goal":[39,40,67],"gaps":[],"route":"AZW+","view":"AZW","clue":"Where is the pivot in B’s pane?","ask":"A quarter turn leaves a line fixed in three dimensions and a plane fixed in four."}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-OPEN">
+{"code":"4C-OPEN","start":[36,38,44,53],"goal":[36,38,44,35],"gaps":[],"size":3,"route":"AZW+ AZW+","title":"Rows and columns","view":"AZW","clue":"Where can B stop halfway round?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4T-MIRROR">
+{"code":"4T-MIRROR","title":"The other hand","start":[27,28,31,40],"goal":[29,28,31,40],"size":3,"gaps":[],"route":"BXW+ BXW+","view":"BXY","clue":"Can you move A without moving either bend?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-LIFT">
+{"code":"4C-LIFT","start":[36,38,44,53],"goal":[18,20,26,53],"gaps":[],"size":3,"route":"BZW+","title":"The last link","view":"AZW","clue":"Which end is already in its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-FOLLOW">
+{"code":"4C-FOLLOW","start":[36,38,44,53],"goal":[6,8,26,53],"gaps":[],"size":3,"route":"BZW+ BYZ+","title":"The last two links","view":"BZW","clue":"Which pin can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-CHAIN">
+{"code":"4C-CHAIN","start":[36,38,44,53],"goal":[2,8,26,53],"gaps":[],"size":3,"route":"BZW+ BYZ+ BXY+","title":"All three links","view":"BZW","clue":"Which pin can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-OTHER">
+{"code":"4C-OTHER","start":[36,38,44,53],"goal":[2,8,26,53],"gaps":[6],"size":3,"route":"BZW- BYZ+ BXY+ BXW+ BXW+","title":"The other side","view":"BZW","clue":"Should you put pin 2 in its ring first?","follow":["How much of your solution to All three links can you still use?","Can you get both long links pointing the right way?","Where can pin 2 stop halfway round?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4T-PAIR">
+{"code":"4T-PAIR","title":"First and last","size":3,"start":[0,1,4,13,40],"goal":[56,55,58,67,40],"gaps":[],"route":"BXW+ BXW+","view":"BXY","clue":"Can you turn the first and last links together?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4B-REVERSE">
+{"code":"4B-REVERSE","start":[0,1,4,13,40],"goal":[80,79,76,67,40],"gaps":[],"size":3,"route":"BXZ+ BXZ+ BYW+ BYW+","title":"Inside out","view":"BXZ","clue":"How many links can you reverse in half a turn?","followAllShortest":true,"splitHint":"What if you repeat your first two turns?","preferPlane":true,"follow":["What if you make the same turn again?","Which two links still need reversing?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4B-SHORT">
+{"code":"4B-SHORT","start":[1,2,5,14,41,40],"goal":[39,66,75,78,79,52],"gaps":[],"size":3,"route":"BXZ- AYZ+ BYW+ AXY+","title":"A fifth link","view":"BYW","clue":"How many links can you turn at once?","followAllShortest":true,"follow":["Can you get one of the middle links pointing the right way without moving A?","How many pins can you put in their rings at once?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-SWAP">
+{"code":"4C-SWAP","start":[36,38,44,53],"goal":[18,0,6,33],"gaps":[],"size":3,"route":"BZW+ AXZ-","title":"Change ends","view":"AZW","clue":"Which pin can you put in its ring in one turn?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-STEP">
+{"code":"4C-STEP","start":[36,38,44,53],"goal":[26,8,6,33],"gaps":[],"size":3,"route":"BZW+ AXZ- BXY+","title":"Back to B","view":"BZW","clue":"Which two pins can you put in their rings in two turns?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-WALK">
+{"code":"4C-WALK","start":[36,38,44,53],"goal":[26,8,6,3],"gaps":[],"size":3,"route":"BZW+ AXZ- BXY+ AYW+","title":"Four turns","view":"AZW","clue":"Which three pins can you put in their rings in three turns?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4B-TWO">
+{"code":"4B-TWO","start":[0,2,10,26,90],"goal":[49,17,145,149,150],"gaps":[],"size":4,"route":"BXZ- AXW+ AXY- AXW+ AXY-","title":"Two long links","view":"BZW","clue":"Which two pins can you put in their rings in one turn?","follow":["Can you move B without disturbing either long link?","Can you move pin 2 without disturbing the first link?","Can you put pin 2 straight into its ring?","Can you put B straight into its ring?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4T-PACE">
+{"code":"4T-PACE","title":"Seven in step","size":3,"start":[0,1,4,13,40,39,36,27],"goal":[36,37,40,49,76,75,72,63],"gaps":[],"route":"BZW+ AZW-","view":"BZW","clue":"Which three pins can you put in their rings in one turn?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4B-OPEN">
+{"code":"4B-OPEN","start":[0,1,4,13,40,39,36,27],"goal":[80,79,76,67,40,41,44,53],"gaps":[],"size":3,"route":"BXW+ AXZ- BYZ+ AYZ+ AYZ+ BYZ- AXZ- AXW+ AXW+ BXW-","title":"Seven links","view":"BXW","clue":"Can you get A to the center of the board in three turns?","follow":["Can you get B to the center of its XZ pane?","In which view is A in the middle pane?","Can you take B halfway round A in YZ?","Can you finish the half turn?","How many more pins can you put in their rings in one turn?","Can you put pin 3 in its ring without disturbing pins 1 and 2?","Can you get all seven links pointing the right way?","Which three pins can you put in their rings in one turn?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5T-LAYER">
+{"code":"5T-LAYER","title":"Into V","size":3,"start":[120,121,148],"goal":[120,121,40],"gaps":[],"route":"AWV-","view":"AWV","clue":"Where is the pivot in B’s pane?","ask":"In five dimensions a quarter turn leaves a three-dimensional space fixed."}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-OPEN">
+{"code":"5C-OPEN","start":[108,110,116,134,161],"goal":[108,110,116,134,107],"gaps":[],"size":3,"route":"AWV+ AWV+","title":"Across the middle","view":"AWV","clue":"Where can B stop halfway round?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5T-MIRROR">
+{"code":"5T-MIRROR","title":"One link reversed","start":[81,82,85,94,121],"goal":[83,82,85,94,121],"size":3,"gaps":[],"route":"BXV+ BXV+","view":"BXY","clue":"Can you move A without moving any other pin?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-LIFT">
+{"code":"5C-LIFT","start":[108,110,116,134,161],"goal":[54,56,62,80,161],"gaps":[],"size":3,"route":"BWV+","title":"The last link","view":"AWV","clue":"Which end is already in its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-FOLLOW">
+{"code":"5C-FOLLOW","start":[108,110,116,134,161],"goal":[18,20,26,80,161],"gaps":[],"size":3,"route":"BWV+ BZW+","title":"The last two links","view":"BWV","clue":"Which pin can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-BEND">
+{"code":"5C-BEND","start":[108,110,116,134,161],"goal":[6,8,26,80,161],"gaps":[],"size":3,"route":"BWV+ BZW+ BYZ+","title":"The last three links","view":"BWV","clue":"Which pin can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-CHAIN">
+{"code":"5C-CHAIN","start":[108,110,116,134,161],"goal":[2,8,26,80,161],"gaps":[],"size":3,"route":"BWV+ BZW+ BYZ+ BXY+","title":"All four links","view":"BWV","clue":"Which pin can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-OTHER">
+{"code":"5C-OTHER","start":[108,110,116,134,161],"goal":[2,8,26,80,161],"gaps":[54],"size":3,"route":"BWV- BZW+ BYZ+ BXY+ BXV+ BXV+","title":"The far side","view":"AWV","clue":"Can you still put pin 3 straight into its ring?","follow":["How much of your solution to All four links can you still use?","Can you get the middle long link pointing the right way?","Can you get all three long links pointing the right way?","Where can pin 3 stop halfway round?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5T-PAIR">
+{"code":"5T-PAIR","title":"Two of five","size":3,"start":[0,1,4,13,40,121],"goal":[180,181,184,175,202,121],"gaps":[],"route":"BZV+ BZV+","view":"BZW","clue":"Which two links point the wrong way?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5B-EVEN">
+{"code":"5B-EVEN","start":[0,1,4,13,40,121],"goal":[80,79,76,67,40,121],"gaps":[],"size":3,"route":"BYZ+ BYZ+ BXW+ BXW+","title":"Four out of five","view":"BYZ","clue":"Which link points the right way?","followAllShortest":true,"splitHint":"What if you repeat your first two turns?","preferPlane":true,"follow":["What if you make the same turn again?","Which two links still need reversing?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5B-RETURN">
+{"code":"5B-RETURN","start":[1,2,5,14,41,122,121],"goal":[39,120,147,150,141,142,61],"gaps":[],"size":3,"route":"BXY- AYZ- BZW+ AWV+ AXW+","title":"The way back","view":"BXV","clue":"How many links can you turn at once?","follow":["Can you get one of the middle links pointing the right way without moving A?","How many pins can you put in their rings at once?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-WALK">
+{"code":"5C-WALK","start":[108,110,116,134,161],"goal":[62,8,6,0,81],"gaps":[],"size":3,"route":"BWV+ AXW- BXY+ AYZ+","title":"Change ends","view":"BWV","clue":"Which pin can you put straight into A’s ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5B-SWING">
+{"code":"5B-SWING","start":[1,2,5,3,12,9,36,117],"goal":[125,134,133,115,142,143,224,221],"gaps":[],"size":3,"route":"BYZ+ AXZ+ BXW+ AYW- BYV+ AXV-","title":"The long way across","view":"BZW","clue":"Can you get the long link pointing the right way in two turns?","follow":["How many links can you get pointing the right way at once?","Can you get A into the same YV pane as its ring?","Can you get the middle link pointing the right way?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5T-ROOM">
+{"code":"5T-ROOM","title":"The short links","size":4,"start":[0,2,10,42,106,362],"goal":[512,514,522,554,618,874],"gaps":[],"route":"BWV- AWV+","view":"BWV","clue":"How many pins can you put in their rings in one turn?","follow":["Can you put B straight into its ring?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5B-ROOM">
+{"code":"5B-ROOM","start":[0,2,10,42,106,362],"goal":[215,87,119,117,373,377],"gaps":[],"size":4,"route":"BXW- BXY- BYZ- AZV+ AXZ+ BXY+","title":"A little more room","view":"BWV","clue":"Which long link can you get pointing the right way in one turn?","follow":["Can you turn the second link without moving pin 4?","Can you turn the third link without moving pin 4?","Can you move B without disturbing the long links?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-AXES">
+{"code":"5C-AXES","start":[108,110,116,134,161],"goal":[210,48,30,32,29],"gaps":[0,54],"size":3,"route":"BWV- AXW- AXZ- BYZ- AYV- AWV+ BYW- AYW+","title":"All five axes","view":"BWV","clue":"Which way can you turn about B?","followAllShortest":true,"follow":["Can you free up X without moving A?","Which link can you get pointing the right way?","Can you get a second link pointing the right way?","Can you get a third link pointing the right way?","Can you get all four links pointing the right way?","How many pins can you put in their rings at once?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5T-PACE">
+{"code":"5T-PACE","title":"A longer stride","size":3,"start":[0,1,4,13,40,121,120,117,108,81],"goal":[82,81,84,93,120,39,40,37,28,1],"gaps":[],"route":"BXV+ AXV+","view":"BXV","clue":"Which pin can you put straight into its ring?","follow":["What if you change ends and turn the same way?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5B-OPEN">
+{"code":"5B-OPEN","start":[0,1,4,13,40,121,120,117,108,81],"goal":[242,233,230,229,202,121,130,133,134,161],"gaps":[],"size":3,"route":"BXV+ AXV+ AZV+ BYZ+ AYZ+ AYZ+ BYZ- AXZ+ BXV+ BWV+ AWV+ AWV+ BWV-","title":"Nine links","view":"BXV","clue":"How much of your solution to A longer stride can you still use?","follow":["What if you change ends and turn the same way?","Can you get B to the center of its ZV pane?","Can you get A to the opposite corner of its YZ pane in four turns?","What if you change ends and turn the same way?","Can you finish the half turn about A?","Can you get A to the upper right corner?","Can you put pins 4 and 8 in their rings together?","Can you put three more pins in their rings without disturbing pin 8?","In which view is every pin in the same pane as its ring?","Can you get all nine links pointing the right way?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-CORNER">
+{"code":"2C-CORNER","start":[4,5],"goal":[6,3],"gaps":[7],"size":3,"route":"AXY- AXY- BXY+","title":"Round the corner","view":"BXY","clue":"Can A get to its ring before B?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-MIDDLE">
+{"code":"2C-MIDDLE","start":[10,5],"goal":[12,17],"gaps":[],"size":5,"route":"AXY+ BXY+ BXY+ AXY-","title":"Inland","view":"AXY","clue":"How many times must each pin move?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-PASS">
+{"code":"2C-PASS","start":[10,5],"goal":[12,17],"gaps":[11],"size":5,"route":"BXY- AXY+ AXY+ BXY- AXY+ AXY+","title":"The gap","view":"BXY","clue":"What use can you make of the bottom row?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-COAST">
+{"code":"2C-COAST","start":[10,5],"goal":[10,15],"gaps":[11],"size":5,"route":"BXY- AXY+ AXY+ BXY- AXY+ AXY+ BXY- AXY+ AXY+ BXY-","title":"Back to the edge","view":"BXY","clue":"How much of your solution to The gap can you use?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-2C-WALL">
+{"code":"2C-WALL","start":[10,5],"goal":[10,15],"gaps":[11,12],"size":5,"route":"BXY- AXY+ AXY+ BXY+ BXY+ AXY- BXY+ BXY+ AXY- BXY+ AXY- BXY- AXY+ BXY-","title":"The long way","view":"BXY","clue":"How far to the right will you have to go?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-OPEN">
+{"code":"3C-OPEN","start":[12,14,17],"goal":[12,14,11],"gaps":[],"size":3,"route":"AYZ+ AYZ+","title":"The short end","view":"AYZ","clue":"Where can B stop halfway round?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-GAP">
+{"code":"3C-GAP","start":[12,14,17],"goal":[12,14,11],"gaps":[5],"size":3,"route":"AYZ+ AYZ+","title":"One way round","view":"AYZ","clue":"Can B still go either way?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-REACH">
+{"code":"3C-REACH","start":[12,14,17],"goal":[2,8,7],"gaps":[5],"size":3,"route":"BYZ+ BXY+ AXZ+","title":"Beyond the bridge","view":"BYZ","clue":"Can you leave B for last?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-AROUND">
+{"code":"3C-AROUND","start":[12,14,17],"goal":[2,8,17],"gaps":[5,6],"size":3,"route":"BYZ- BXY+ BXZ+ BXZ+","title":"A detour","view":"AYZ","clue":"Can you leave B where it is?","follow":["Can you get the long link pointing the right way?","Can you move the long link without changing its direction?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-AFTER">
+{"code":"3C-AFTER","start":[12,14,17],"goal":[2,8,7],"gaps":[5,6],"size":3,"route":"BYZ- BXY+ BXZ+ BXZ+ AXZ+","title":"One turn farther","view":"BYZ","clue":"Can you leave B for last?","follow":["Can you get the long link pointing the right way?","Can you move the long link without changing its direction?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-HOME">
+{"code":"3C-HOME","start":[12,14,17],"goal":[26,20,11],"gaps":[5,23],"size":3,"route":"BYZ+ AXY- AXZ- BXZ- AXZ+ BXZ-","title":"Two gaps","view":"BYZ","clue":"Can you get all three pins into the X− pane?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-RETURN">
+{"code":"3C-RETURN","start":[12,14,17],"goal":[18,20,11],"gaps":[5,23],"size":3,"route":"BYZ+ AXY- AXZ- BXZ- AXZ+ BXZ- BXY+","title":"The last bend","view":"BYZ","clue":"Can you get the short link into place first?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-3C-FLIP">
+{"code":"3C-FLIP","start":[12,14,17],"goal":[12,14,11],"gaps":[23,5],"size":3,"route":"BYZ+ AXY- AXZ- BXZ- AXZ+ BXZ- BXY+ BYZ-","title":"The long flip","view":"BYZ","clue":"Can B move on the last turn?","follow":["","","","","Can you finish without moving B again?","Can you get the long link pointing the right way?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-SEAT">
+{"code":"4C-SEAT","start":[2,8,26,53],"goal":[54,60,6,15],"gaps":[],"size":3,"route":"AXZ+ AZW- BXW+","title":"From the far end","view":"AXY","clue":"Which pin can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-PASS">
+{"code":"4C-PASS","start":[36,38,44,53],"goal":[2,8,26,25],"gaps":[18],"size":3,"route":"BZW- BYZ+ BXY+ BXW+ BXW+ AXW+","title":"A different gap","view":"BZW","clue":"How much of your solution to The other side can you still use?","follow":["Can you get the middle link pointing the right way?","Can you get both long links pointing the right way?","Can you get pin 2 into its ring in two turns?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-AXES">
+{"code":"4C-AXES","start":[36,38,44,53],"goal":[68,14,12,9],"gaps":[0,18],"size":3,"route":"BZW- AXZ- BXY+ AYW- AZW+ BYZ- AYZ+","title":"All four axes","view":"AZW","clue":"Which way can you turn about B?","follow":["Can you free up X for the middle link?","Can you get the middle link pointing the right way?","Can you free up W for the first link?","Can you get all three links pointing the right way?","Can you put three pins in their rings at once?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-FALSE">
+{"code":"4C-FALSE","start":[36,38,44,53],"goal":[8,2,56,65],"gaps":[0,74],"size":3,"route":"BZW+ BXZ+ BXY- BYW- BYW- AYZ+ AZW+ BXW+","title":"A false start","view":"AZW","clue":"Which way can you turn about B?","follow":["Can you turn the first link without moving pin 2?","Can you turn the middle link without moving pin 2?","Can you reverse the short link without moving B?","Can you finish the half turn?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-4C-FLIP">
+{"code":"4C-FLIP","start":[36,38,44,53],"goal":[36,38,44,35],"gaps":[71,17],"size":3,"route":"BZW+ BXZ+ AXW+ BZW- AZW- AXW+ BXZ+ BZW-","title":"The long flip","view":"BZW","clue":"Can B move on the last turn?","followAnyOpening":true,"follow":["Do you need all four axes?","Can you move B without moving pin 2?","Can you turn the first link without moving B?","What if you change ends and turn the same way?","","Can you get both long links pointing the right way?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-GAPS">
+{"code":"5C-GAPS","start":[108,110,116,134,161],"goal":[162,0,2,20,23],"gaps":[6,218],"size":3,"route":"BWV+ AZW- AXZ+ AXY- AYV- BZV- BZW+","title":"Two gaps","view":"BWV","clue":"Which way can you turn about B?","follow":["What if you turn the one link that points the right way?","Can you free up X without moving A?","Can you put pin 3 straight into its ring?","Can you put B straight into its ring?","Can you get the first link pointing the right way?"]}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-LAST">
+{"code":"5C-LAST","start":[108,110,116,134,161],"goal":[2,8,26,80,79],"gaps":[],"size":3,"route":"BWV+ BZW+ BYZ+ BXY+ AXV+","title":"The short end","view":"BWV","clue":"Which pin can you put straight into its ring?"}
+</script>
+<script type="application/json" class="qt-lesson" id="puzzle-5C-FLIP">
+{"code":"5C-FLIP","start":[108,110,116,134,161],"goal":[108,110,116,134,107],"gaps":[215,53],"size":3,"route":"BWV+ BXW+ AXV+ BWV- AWV- AXV+ BXW+ BWV-","title":"The long flip","view":"BWV","clue":"Can B move on the last turn?","followShortestAt":[1,2,6],"hintPivot":{"2":"A"},"follow":["How many of the long links do you have to turn?","Can you move B without moving pin 3?","Can you turn the first link without moving B?","What if you change ends and turn the same way?","","Can you get all three long links pointing the right way?"]}
+</script>
+
+<script src="quarter_turns_engine.js"></script>
+</body></html>
