@@ -642,6 +642,168 @@ function createSaveStore({key, previous = [], encode, decode, access = () => win
   return {load, enable, save, forget, get enabled() { return enabled; }, get error() { return error; }};
 }
 
+// Compare raw bytes. A missing key and an empty or malformed file are distinct.
+function storageMatches(disk, key, expected) {
+  return disk.getItem(key) === expected;
+}
+
+// Hold one named lock across the read, decision, write and verification. The
+// identity is a save key, or a common family name for a multi-key operation.
+// Local viewers without Web Locks still perform the caller's stale-value check.
+function withStorageLock(key, action) {
+  let started = false, task;
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return actionOnce();
+    task = locks.request(key, actionOnce);
+  } catch (error) {
+    if (started) throw error;
+    return actionOnce();
+  }
+  function actionOnce() {
+    started = true;
+    return action();
+  }
+  // Never replay an action that threw after it acquired the lock.
+  const result = task.catch(error => {
+    if (started) throw error;
+    return actionOnce();
+  });
+  if (typeof window === 'undefined' || !window.removeEventListener) return result;
+  // The browser may ignore this hint. Never bypass a held lock on exit.
+  const warn = event => { event.preventDefault(); event.returnValue = true; };
+  window.addEventListener('beforeunload', warn);
+  return result.finally(() => window.removeEventListener('beforeunload', warn));
+}
+
+// A guarded store remembers the exact bytes this tab saw. Explicit enable,
+// replacement and deletion apply only to that version. For automatic writes a
+// game can merge three validated snapshots. Declining a merge is always safe.
+// The active game is updated only after the underlying store verifies a write.
+function createGuardedStore({key, previous = [], encode, decode, merge, adopt,
+    access = () => window.localStorage, onChange, onWait}) {
+  const keys = [key, ...previous];
+  const snapshot = disk => keys.map(k => disk.getItem(k));
+  const changed = (disk, bytes) => keys.some((k,i) => !storageMatches(disk,k,bytes[i]));
+  const messages = {
+    conflict: 'Another tab changed your save. Saving is off here. Reload to use the saved copy.',
+    elsewhere: 'The save was removed elsewhere. This tab is now session only.',
+    unavailable: 'Browser storage is unavailable. You can keep playing in this tab.',
+    failed: 'Saving failed. You can keep playing in this tab.',
+    removeFailed: 'Could not remove the saved game. Saving is off in this tab.'
+  };
+  let baseline = keys.map(() => null), issue = '', unreadable = false;
+  let enabled = false, queued = '', completion, expected, disk, candidate;
+  function rejectChange(now) {
+    issue = now.every(v => v === null) ? 'elsewhere' : 'conflict';
+    if (issue === 'elsewhere') baseline = now;
+    unreadable = false;
+  }
+  // Recheck immediately before the mutation as well. This also guards against
+  // other writers that don't take our lock, such as an earlier game edition.
+  function check() {
+    if (changed(disk,expected)) {
+      rejectChange(snapshot(disk));
+      throw Error('Save changed during the operation');
+    }
+  }
+  const guarded = {
+    getItem(k) { return disk.getItem(k); },
+    setItem(k,value) { check(); disk.setItem(k,value); expected[0] = value; },
+    removeItem(k) {
+      check();
+      disk.removeItem(k);
+      if (disk.getItem(k) === null) {
+        // Only advance the keys we actually removed. A partial removal must
+        // remain retryable without adopting another tab's edits.
+        baseline[keys.indexOf(k)] = expected[keys.indexOf(k)] = null;
+      }
+    }
+  };
+  const store = createSaveStore({key, previous, access:() => guarded, decode, encode:() => candidate});
+  function resume() {
+    try {
+      disk = access();
+      baseline = snapshot(disk);
+      // Decode only what we actually observed, even if another tab writes now.
+      disk = {getItem:k => baseline[keys.indexOf(k)]};
+      enabled = store.load();
+      unreadable = !enabled && baseline.some(v => v !== null);
+      issue = unreadable ? 'unreadable' : '';
+    } catch { enabled = false; issue = 'unavailable'; }
+    finally { disk = null; }
+    return enabled;
+  }
+  function commit(action) {
+    issue = '';
+    let merged = false;
+    try {
+      disk = access();
+      expected = snapshot(disk);
+      if (action !== 'forget') candidate = encode();
+      if (expected.some((value,i) => value !== baseline[i])) {
+        const eligible = action === 'save' && merge && baseline[0] !== null &&
+          expected[0] !== null && expected.slice(1).every((v,i) => v === baseline[i+1]);
+        if (eligible) {
+          try {
+            candidate = merge(JSON.parse(baseline[0]),candidate,JSON.parse(expected[0]));
+            merged = candidate != null && candidate !== false;
+          } catch { merged = false; }
+        }
+        if (!merged) { rejectChange(expected); return false; }
+      }
+      if (!store[action]()) {
+        if (!issue) issue = action === 'forget' ? 'removeFailed' : 'failed';
+        return false;
+      }
+      baseline = expected;
+      unreadable = false;
+      if (merged) adopt?.(candidate);
+      return true;
+    } catch {
+      issue = action === 'forget' ? 'removeFailed' : 'failed';
+      return false;
+    } finally { disk = candidate = expected = null; }
+  }
+  function enqueue(action) {
+    if (issue === 'conflict' || (action === 'save' && !enabled)) return false;
+    // A pending turn needs the latest state. A later opt-out supersedes it,
+    // withdrawing consent immediately, before the lock becomes available.
+    enabled = action !== 'forget';
+    if (queued) {
+      if (action !== 'save') queued = action;
+      return completion;
+    }
+    queued = action;
+    let timer, waiting = false;
+    const run = () => {
+      const operation = queued;
+      queued = '';
+      if (timer !== undefined) clearTimeout(timer);
+      const ok = commit(operation);
+      enabled = ok && operation !== 'forget';
+      if (waiting) onWait(false);
+      onChange?.(ok,operation);
+      return ok;
+    };
+    completion = withStorageLock(key,run);
+    if (queued && onWait) {
+      timer = setTimeout(() => { waiting = true; onWait(true); },500);
+    }
+    return completion;
+  }
+  return {load:resume, save:()=>enqueue('save'), enable:()=>enqueue('enable'),
+    forget:()=>enqueue('forget'), idle:()=>Promise.resolve(completion),
+    get pending() { return !!queued; }, get enabled() { return enabled; },
+    get unreadable() { return unreadable; }, get issue() { return issue; },
+    get error() {
+      if (!issue) return '';
+      if (issue === 'conflict' || issue === 'elsewhere') return messages[issue];
+      return store.error || messages[issue];
+    }
+  };
+}
+
 // shared/download.js
 function downloadFile(filename, content, type) {
   const url = URL.createObjectURL(new Blob([content], {type}));
@@ -696,7 +858,148 @@ async function copyText(text, fallback, {trySelection = false} = {}) {
   }
 }
 
+// shared/display.js
+// Embedded by the builder. Each game defines its own board geometry in
+// desktop.css. No game styles, keyboard shortcuts or save state enter the panel.
+function installGameDisplay(game, css) {
+  if (typeof document === 'undefined' || !document.defaultView?.matchMedia) return;
+  const root = document.documentElement;
+  const desktop = matchMedia('(min-width:1050px) and (min-height:680px)');
+  const key = 'games.display.1';
+  const choices = {auto:'Automatic',compact:'Compact',large:'Large',extra:'Extra large'};
+  const factors = {auto:1,compact:.84,large:1.14,extra:1.3};
+  const recognized = value => Object.prototype.hasOwnProperty.call(choices,value);
+  let mode = 'auto', remembered = false, local = false, ui;
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+  const host = document.createElement('div');
+  host.id = 'game-display';
+  function apply() {
+    if (ui) host.hidden = !desktop.matches;
+    if (!desktop.matches) {
+      root.removeAttribute('data-desktop');
+      root.style.removeProperty('--ui');
+      if (ui) closePanel(false);
+      return;
+    }
+    // Keep a laptop usable and allow a taller monitor to grow in both axes.
+    const unit = Math.max(16,Math.min(innerWidth/77,innerHeight/48,26));
+    const size = Math.min(30,Math.max(14,unit*factors[mode]));
+    root.dataset.desktop = mode;
+    root.style.setProperty('--ui',size.toFixed(2)+'px');
+    if (ui) {
+      ui.querySelector('[value="'+mode+'"]').checked = true;
+      ui.querySelector('#keep').checked = remembered;
+    }
+  }
+  function readPreference() {
+    try {
+      const value = window.localStorage.getItem(key);
+      remembered = recognized(value);
+      mode = remembered ? value : 'auto';
+    } catch { remembered = false; }
+  }
+  function writePreference() {
+    try {
+      const disk = window.localStorage;
+      if (remembered) disk.setItem(key,mode);
+      else disk.removeItem(key);
+      if (disk.getItem(key) !== (remembered ? mode : null)) throw Error();
+      ui.querySelector('output').textContent = '';
+      local = !remembered;
+    } catch {
+      ui.querySelector('output').textContent = 'This browser could not update the saved size. Your selection still works here.';
+      remembered = false;
+      local = true;
+    }
+  }
+  function refresh() {
+    apply();
+    // Existing board, pointer and canvas calculations listen for window resize.
+    window.dispatchEvent(new Event('resize'));
+  }
+  function closePanel(restore) {
+    ui.querySelector('fieldset').hidden = true;
+    ui.querySelector('button').setAttribute('aria-expanded','false');
+    if (restore) ui.querySelector('button').focus({preventScroll:true});
+  }
+  function mount() {
+    if (ui || !document.body) return;
+    ui = host.attachShadow({mode:'open'});
+    ui.innerHTML = `<style>
+      :host{all:initial;position:fixed;top:10px;right:7px;z-index:1001;color:#14363a;font:15px/1.4 system-ui,sans-serif;color-scheme:light}
+      :host([hidden]),[hidden]{display:none!important}
+      *{box-sizing:border-box}
+      button{display:block;width:42px;height:36px;border:1px solid #76928b90;border-radius:10px;color:#183a3b;background:#fffef7;box-shadow:0 2px 8px #071e2615;cursor:pointer;font:600 20px/1 Georgia,serif}
+      button span{font-size:14px}button:hover,button[aria-expanded=true]{background:#d7eee5}
+      :focus-visible{outline:3px solid #c46521;outline-offset:2px}
+      fieldset{position:absolute;right:0;top:44px;margin:0;padding:13px;background:#fffef9;border:1px solid #91a9a2;border-radius:13px;width:237px;box-shadow:0 12px 40px #031a2633}
+      legend{float:left;padding:0 5px 7px;font-weight:700;font-size:17px}
+      label{clear:both;display:flex;align-items:center;gap:10px;min-height:38px;border-radius:7px;padding:4px 6px;cursor:pointer}
+      label:hover{background:#eef1ec}label:has(input[type=radio]:checked){color:#095346;background:#d7eee5;font-weight:600}
+      input{accent-color:#086655;width:17px;height:17px;flex:none;margin:0}
+      .remember{border-top:1px solid #c5d3cc;border-radius:0;margin-top:9px;padding-top:11px;font-size:14px}
+      output{display:block;color:#983217;line-height:1.35;font-size:14px}
+    </style>
+    <button type="button" title="Display size" aria-label="Display size" aria-controls="sizes" aria-expanded="false">A<span>a</span></button>
+    <fieldset id="sizes" hidden><legend>Display size</legend>
+      ${Object.entries(choices).map(([value,name])=>'<label><input type="radio" name="size" value="'+value+'">'+name+'</label>').join('')}
+      <label class="remember"><input id="keep" type="checkbox">${location.protocol==='file:'?'Remember in this browser':'Remember across games'}</label>
+      <output role="status"></output>
+    </fieldset>`;
+    const button = ui.querySelector('button'), panel = ui.querySelector('fieldset');
+    button.onclick = () => {
+      if (!panel.hidden) return closePanel(true);
+      button.setAttribute('aria-expanded','true');
+      panel.hidden = false;
+      ui.querySelector('input:checked').focus({preventScroll:true});
+    };
+    ui.addEventListener('change',e => {
+      const input = e.target;
+      if (input.id === 'keep') remembered = input.checked;
+      else { mode = input.value; local = true; }
+      if (remembered || input.id === 'keep') writePreference();
+      refresh();
+    });
+    ui.addEventListener('keydown',e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {e.preventDefault();closePanel(true);}
+    });
+    for (const event of ['keyup','click','pointerdown','pointerup']) ui.addEventListener(event,e=>e.stopPropagation());
+    document.addEventListener('pointerdown',e => {
+      if (!panel.hidden && e.target !== host) closePanel(false);
+    },true);
+    host.addEventListener('focusout',e => {
+      if (!panel.hidden && e.relatedTarget !== host && !ui.contains(e.relatedTarget)) closePanel(false);
+    });
+    document.body.appendChild(host);
+    apply();
+  }
+  if (desktop.matches) readPreference();
+  apply();
+  function resize() {
+    if (desktop.matches && (!ui || host.hidden)) {
+      if (!local) readPreference();
+      mount();
+    }
+    apply();
+  }
+  window.addEventListener('resize',resize);
+  window.addEventListener('storage',event => {
+    if (desktop.matches && (event.key === key || event.key === null) && !local) {
+      readPreference(); refresh();
+    }
+  });
+  // Games which supply the base stylesheet in JS must append it first.
+  queueMicrotask(() => {
+    document.head.appendChild(style);
+    if (desktop.matches) mount();
+  });
+}
+
 // Game-specific code
+installGameDisplay('cooperation_lab', "/* The grid size is a rendering choice. The number of agents stays fixed. */\nhtml[data-desktop] main{--lab:min(var(--ui),1.6vw);max-width:min(calc(100vw - 112px),calc(73 * var(--lab)));padding-inline:0;font-size:var(--lab)}\nhtml[data-desktop] #workspace{gap:clamp(16px,1.4vw,32px)}\nhtml[data-desktop] #workspace:not(.double){grid-template-columns:minmax(0,1.09fr) minmax(0,1fr)}\nhtml[data-desktop] #workspace.double{grid-template-columns:minmax(0,1.73fr) minmax(390px,1fr)}\nhtml[data-desktop] #workspace:not(.double) canvas.grid{width:min(100%,max(320px,min(65vh,calc(100vh - 154px - 8.4 * var(--lab)))));margin:auto}\nhtml[data-desktop] main :is(button,input,select,textarea){font-size:calc(.875 * var(--lab))}\nhtml[data-desktop] #transport :is(button,select){font-size:calc(.85 * var(--lab));min-height:calc(2.32 * var(--lab))}\nhtml[data-desktop] .clock strong{font-size:calc(1.43 * var(--lab))}\nhtml[data-desktop] h1{font-size:calc(2.03 * var(--lab))}\nhtml[data-desktop] h2{font-size:calc(1.22 * var(--lab))}\nhtml[data-desktop] #workspace :is(.stats span,.legend,.mapfoot,.tiles span,.tiny,.eyebrow){font-size:calc(.76 * var(--lab))}\nhtml[data-desktop] #workspace :is(.subtle,.boardHeader,.boardHeader b,#tabs button,#mapMode,#history select){font-size:calc(.83 * var(--lab))}\nhtml[data-desktop] .stats b{font-size:calc(1.4 * var(--lab))}\nhtml[data-desktop] .pair .stats b{font-size:var(--lab)}\nhtml[data-desktop] #plot{height:clamp(135px,calc(9.2 * var(--lab)),260px)}\nhtml[data-desktop] #desk :is(label,.field,.hint,.desc,summary){font-size:calc(.87 * var(--lab))}\nhtml[data-desktop] dialog{font-size:min(23px,var(--ui))}\n@media(max-width:1460px){\n html[data-desktop] #transport{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}\n html[data-desktop] #transport :is(button,select){padding-inline:8px}\n html[data-desktop] #workspace.double{grid-template-columns:minmax(0,1.4fr) minmax(390px,1fr)}\n}\n@media(max-height:830px){\n html[data-desktop] .card{padding:12px}\n html[data-desktop] #desk{padding:0}\n html[data-desktop] #transport{padding-block:8px}\n}\n");
 
 /* replay.js */
 /* Read-only replay. All choices, including random pairings, are from assess().
@@ -1239,11 +1542,12 @@ function saveCSV(){
    try{
      const keys=listKeys();
      const entries=keys.map(key=>{
+       const raw=window.localStorage.getItem(key);
        try{
-         const info=LabFiles.header(slot(key).read());
+         const info=LabFiles.header(JSON.parse(raw));
          if(keyFor(info.name)!==key)throw Error();
-         return {...info,key,time:Date.parse(info.savedAt)};
-       }catch{return {key,name:key.slice(prefix.length),broken:true,time:0}}
+         return {...info,key,raw,time:Date.parse(info.savedAt)};
+       }catch{return {key,raw,name:key.slice(prefix.length),broken:true,time:0}}
      }).sort((a,b)=>b.time-a.time);
      if(!entries.length)list.append(node('p','No saved runs.','subtle'));
      $('clearSaves').hidden=!entries.length;
@@ -1256,10 +1560,10 @@ function saveCSV(){
        action.dataset.action='load';action.disabled=!!entry.broken;
        action.setAttribute('aria-label','Load '+entry.name);action.onclick=()=>openSlot(entry);
        remove.dataset.action='delete';remove.setAttribute('aria-label','Delete '+entry.name);
-       remove.title='Delete this save';remove.innerHTML='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>';remove.onclick=()=>erase([entry.key],entry.name);
+       remove.title='Delete this save';remove.innerHTML='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>';remove.onclick=()=>erase([entry],entry.name);
        row.append(desc,action,remove);list.append(row);
      }
-     $('clearSaves').onclick=()=>erase(keys);
+     $('clearSaves').onclick=()=>erase(entries);
    }catch{list.replaceChildren(node('p',unavailable,'subtle'))}
  }
  function showSaves(){
@@ -1305,19 +1609,21 @@ function saveCSV(){
  function saveLocal(e){
    e.preventDefault();request++;
    const file=capture();if(!file)return;
-   const {name}=file,key=keyFor(name);
+   const {name}=file,key=keyFor(name),session=S;
    try{
      const before=window.localStorage.getItem(key);
-     function write(){
+     const write=()=>withStorageLock(prefix,()=>{
        try{
-         if(window.localStorage.getItem(key)!==before){listSaves();message(changed,true);return}
+         if(!storageMatches(window.localStorage,key,before)){listSaves();message(changed,true);return}
          if(!slot(key,()=>file).api.enable()){
            listSaves();message('The browser could not save this run. Storage may be full or blocked. Use Export JSON to keep a copy.',true);return
          }
-         titles.set(S,name);set('saveName',name);
+         titles.set(session,name);
+         if(session!==S)return;
+         set('saveName',name);
          listSaves();message('Saved “'+name+'” in this browser.');
        }catch{message(unavailable,true)}
-     }
+     });
      if(before===null)write();
      else{
        let old;
@@ -1327,25 +1633,24 @@ function saveCSV(){
      }
    }catch{message(unavailable,true)}
  }
- function erase(keys,name){
-   try{
-     const before=keys.map(k=>window.localStorage.getItem(k));
-     if(before.includes(null)){listSaves();message(changed,true);return}
-     ask(name?'Delete this save?':'Delete all Cooperation Lab saves in this browser?',name||keys.length+' local save'+(keys.length===1?'':'s'),
-       'You can’t undo this. The current run and any files you’ve downloaded are safe.',
-       name?'Delete':'Delete all',()=>{
-         try{
-           if(keys.some((k,i)=>window.localStorage.getItem(k)!==before[i])){listSaves();message(changed,true);return}
-           let ok=true;
-           for(const key of keys)if(!slot(key).api.forget())ok=false;
-           listSaves();
-           if(!ok)message('The browser could not remove every selected save. Please retry.',true);
-           else message(name?'Deleted “'+name+'”.':'Removed all selected local saves.');
-         }catch{listSaves();message('Could not remove the selected saves. Check browser permissions and retry.',true)}
-       },true);
-   }catch{message(unavailable,true)}
+ function erase(entries,name){
+   ask(name?'Delete this save?':'Delete all Cooperation Lab saves in this browser?',name||entries.length+' local save'+(entries.length===1?'':'s'),
+     'You can’t undo this. The current run and any files you’ve downloaded are safe.',
+     name?'Delete':'Delete all',()=>withStorageLock(prefix,()=>{
+       try{
+         if((!name&&listKeys().length!==entries.length)||
+            entries.some(({key,raw})=>raw===null||!storageMatches(window.localStorage,key,raw))){
+           listSaves();message(changed,true);return
+         }
+         let ok=true;
+         for(const {key} of entries)if(!slot(key).api.forget())ok=false;
+         listSaves();
+         if(!ok)message('The browser could not remove every selected save. Please retry.',true);
+         else message(name?'Deleted “'+name+'”.':'Removed all selected local saves.');
+       }catch{listSaves();message('Could not remove the selected saves. Check browser permissions and retry.',true)}
+     }),true);
  }
- function offer(file,verb){
+ function offer(file,verb,entry){
    let loaded;
    try{loaded=LabFiles.unpack(file)}
    catch(e){
@@ -1354,13 +1659,25 @@ function saveCSV(){
    }
    ask(verb+' this run?',loaded.name+'\n'+details(LabFiles.header(file)),
      'This replaces the current run. You lose its checkpoint and can’t undo or rewind the change. Your saved runs are safe.',
-     verb,()=>resume(loaded));
+     verb,()=>{
+       if(entry&&!current(entry))return;
+       resume(loaded)
+     });
  }
- function openSlot({key,name,savedAt}){
+ function current({key,raw}){
+   try{
+     if(storageMatches(window.localStorage,key,raw))return true;
+     listSaves();message(changed,true);
+   }catch{message(unavailable,true)}
+   return false
+ }
+ function openSlot(entry){
+   if(!current(entry))return;
+   const {key,name,savedAt}=entry;
    try{
      const file=slot(key).read();
      if(!file||file.savedAt!==savedAt||file.name!==name){listSaves();message(changed,true);return}
-     offer(file,'Load');
+     offer(file,'Load',entry);
    }catch{message(unavailable,true)}
  }
  function exportFile(){

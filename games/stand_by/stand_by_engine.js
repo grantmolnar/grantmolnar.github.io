@@ -89,6 +89,168 @@ function createSaveStore({key, previous = [], encode, decode, access = () => win
   return {load, enable, save, forget, get enabled() { return enabled; }, get error() { return error; }};
 }
 
+// Compare raw bytes. A missing key and an empty or malformed file are distinct.
+function storageMatches(disk, key, expected) {
+  return disk.getItem(key) === expected;
+}
+
+// Hold one named lock across the read, decision, write and verification. The
+// identity is a save key, or a common family name for a multi-key operation.
+// Local viewers without Web Locks still perform the caller's stale-value check.
+function withStorageLock(key, action) {
+  let started = false, task;
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return actionOnce();
+    task = locks.request(key, actionOnce);
+  } catch (error) {
+    if (started) throw error;
+    return actionOnce();
+  }
+  function actionOnce() {
+    started = true;
+    return action();
+  }
+  // Never replay an action that threw after it acquired the lock.
+  const result = task.catch(error => {
+    if (started) throw error;
+    return actionOnce();
+  });
+  if (typeof window === 'undefined' || !window.removeEventListener) return result;
+  // The browser may ignore this hint. Never bypass a held lock on exit.
+  const warn = event => { event.preventDefault(); event.returnValue = true; };
+  window.addEventListener('beforeunload', warn);
+  return result.finally(() => window.removeEventListener('beforeunload', warn));
+}
+
+// A guarded store remembers the exact bytes this tab saw. Explicit enable,
+// replacement and deletion apply only to that version. For automatic writes a
+// game can merge three validated snapshots. Declining a merge is always safe.
+// The active game is updated only after the underlying store verifies a write.
+function createGuardedStore({key, previous = [], encode, decode, merge, adopt,
+    access = () => window.localStorage, onChange, onWait}) {
+  const keys = [key, ...previous];
+  const snapshot = disk => keys.map(k => disk.getItem(k));
+  const changed = (disk, bytes) => keys.some((k,i) => !storageMatches(disk,k,bytes[i]));
+  const messages = {
+    conflict: 'Another tab changed your save. Saving is off here. Reload to use the saved copy.',
+    elsewhere: 'The save was removed elsewhere. This tab is now session only.',
+    unavailable: 'Browser storage is unavailable. You can keep playing in this tab.',
+    failed: 'Saving failed. You can keep playing in this tab.',
+    removeFailed: 'Could not remove the saved game. Saving is off in this tab.'
+  };
+  let baseline = keys.map(() => null), issue = '', unreadable = false;
+  let enabled = false, queued = '', completion, expected, disk, candidate;
+  function rejectChange(now) {
+    issue = now.every(v => v === null) ? 'elsewhere' : 'conflict';
+    if (issue === 'elsewhere') baseline = now;
+    unreadable = false;
+  }
+  // Recheck immediately before the mutation as well. This also guards against
+  // other writers that don't take our lock, such as an earlier game edition.
+  function check() {
+    if (changed(disk,expected)) {
+      rejectChange(snapshot(disk));
+      throw Error('Save changed during the operation');
+    }
+  }
+  const guarded = {
+    getItem(k) { return disk.getItem(k); },
+    setItem(k,value) { check(); disk.setItem(k,value); expected[0] = value; },
+    removeItem(k) {
+      check();
+      disk.removeItem(k);
+      if (disk.getItem(k) === null) {
+        // Only advance the keys we actually removed. A partial removal must
+        // remain retryable without adopting another tab's edits.
+        baseline[keys.indexOf(k)] = expected[keys.indexOf(k)] = null;
+      }
+    }
+  };
+  const store = createSaveStore({key, previous, access:() => guarded, decode, encode:() => candidate});
+  function resume() {
+    try {
+      disk = access();
+      baseline = snapshot(disk);
+      // Decode only what we actually observed, even if another tab writes now.
+      disk = {getItem:k => baseline[keys.indexOf(k)]};
+      enabled = store.load();
+      unreadable = !enabled && baseline.some(v => v !== null);
+      issue = unreadable ? 'unreadable' : '';
+    } catch { enabled = false; issue = 'unavailable'; }
+    finally { disk = null; }
+    return enabled;
+  }
+  function commit(action) {
+    issue = '';
+    let merged = false;
+    try {
+      disk = access();
+      expected = snapshot(disk);
+      if (action !== 'forget') candidate = encode();
+      if (expected.some((value,i) => value !== baseline[i])) {
+        const eligible = action === 'save' && merge && baseline[0] !== null &&
+          expected[0] !== null && expected.slice(1).every((v,i) => v === baseline[i+1]);
+        if (eligible) {
+          try {
+            candidate = merge(JSON.parse(baseline[0]),candidate,JSON.parse(expected[0]));
+            merged = candidate != null && candidate !== false;
+          } catch { merged = false; }
+        }
+        if (!merged) { rejectChange(expected); return false; }
+      }
+      if (!store[action]()) {
+        if (!issue) issue = action === 'forget' ? 'removeFailed' : 'failed';
+        return false;
+      }
+      baseline = expected;
+      unreadable = false;
+      if (merged) adopt?.(candidate);
+      return true;
+    } catch {
+      issue = action === 'forget' ? 'removeFailed' : 'failed';
+      return false;
+    } finally { disk = candidate = expected = null; }
+  }
+  function enqueue(action) {
+    if (issue === 'conflict' || (action === 'save' && !enabled)) return false;
+    // A pending turn needs the latest state. A later opt-out supersedes it,
+    // withdrawing consent immediately, before the lock becomes available.
+    enabled = action !== 'forget';
+    if (queued) {
+      if (action !== 'save') queued = action;
+      return completion;
+    }
+    queued = action;
+    let timer, waiting = false;
+    const run = () => {
+      const operation = queued;
+      queued = '';
+      if (timer !== undefined) clearTimeout(timer);
+      const ok = commit(operation);
+      enabled = ok && operation !== 'forget';
+      if (waiting) onWait(false);
+      onChange?.(ok,operation);
+      return ok;
+    };
+    completion = withStorageLock(key,run);
+    if (queued && onWait) {
+      timer = setTimeout(() => { waiting = true; onWait(true); },500);
+    }
+    return completion;
+  }
+  return {load:resume, save:()=>enqueue('save'), enable:()=>enqueue('enable'),
+    forget:()=>enqueue('forget'), idle:()=>Promise.resolve(completion),
+    get pending() { return !!queued; }, get enabled() { return enabled; },
+    get unreadable() { return unreadable; }, get issue() { return issue; },
+    get error() {
+      if (!issue) return '';
+      if (issue === 'conflict' || issue === 'elsewhere') return messages[issue];
+      return store.error || messages[issue];
+    }
+  };
+}
+
 // shared/replay.js
 // Codes are opaque. Parsing, validation, pausing and resuming belong to each game.
 const replayAddress = (() => {
@@ -190,7 +352,148 @@ function shuffled(items, next) {
   return result;
 }
 
+// shared/display.js
+// Embedded by the builder. Each game defines its own board geometry in
+// desktop.css. No game styles, keyboard shortcuts or save state enter the panel.
+function installGameDisplay(game, css) {
+  if (typeof document === 'undefined' || !document.defaultView?.matchMedia) return;
+  const root = document.documentElement;
+  const desktop = matchMedia('(min-width:1050px) and (min-height:680px)');
+  const key = 'games.display.1';
+  const choices = {auto:'Automatic',compact:'Compact',large:'Large',extra:'Extra large'};
+  const factors = {auto:1,compact:.84,large:1.14,extra:1.3};
+  const recognized = value => Object.prototype.hasOwnProperty.call(choices,value);
+  let mode = 'auto', remembered = false, local = false, ui;
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+  const host = document.createElement('div');
+  host.id = 'game-display';
+  function apply() {
+    if (ui) host.hidden = !desktop.matches;
+    if (!desktop.matches) {
+      root.removeAttribute('data-desktop');
+      root.style.removeProperty('--ui');
+      if (ui) closePanel(false);
+      return;
+    }
+    // Keep a laptop usable and allow a taller monitor to grow in both axes.
+    const unit = Math.max(16,Math.min(innerWidth/77,innerHeight/48,26));
+    const size = Math.min(30,Math.max(14,unit*factors[mode]));
+    root.dataset.desktop = mode;
+    root.style.setProperty('--ui',size.toFixed(2)+'px');
+    if (ui) {
+      ui.querySelector('[value="'+mode+'"]').checked = true;
+      ui.querySelector('#keep').checked = remembered;
+    }
+  }
+  function readPreference() {
+    try {
+      const value = window.localStorage.getItem(key);
+      remembered = recognized(value);
+      mode = remembered ? value : 'auto';
+    } catch { remembered = false; }
+  }
+  function writePreference() {
+    try {
+      const disk = window.localStorage;
+      if (remembered) disk.setItem(key,mode);
+      else disk.removeItem(key);
+      if (disk.getItem(key) !== (remembered ? mode : null)) throw Error();
+      ui.querySelector('output').textContent = '';
+      local = !remembered;
+    } catch {
+      ui.querySelector('output').textContent = 'This browser could not update the saved size. Your selection still works here.';
+      remembered = false;
+      local = true;
+    }
+  }
+  function refresh() {
+    apply();
+    // Existing board, pointer and canvas calculations listen for window resize.
+    window.dispatchEvent(new Event('resize'));
+  }
+  function closePanel(restore) {
+    ui.querySelector('fieldset').hidden = true;
+    ui.querySelector('button').setAttribute('aria-expanded','false');
+    if (restore) ui.querySelector('button').focus({preventScroll:true});
+  }
+  function mount() {
+    if (ui || !document.body) return;
+    ui = host.attachShadow({mode:'open'});
+    ui.innerHTML = `<style>
+      :host{all:initial;position:fixed;top:10px;right:7px;z-index:1001;color:#14363a;font:15px/1.4 system-ui,sans-serif;color-scheme:light}
+      :host([hidden]),[hidden]{display:none!important}
+      *{box-sizing:border-box}
+      button{display:block;width:42px;height:36px;border:1px solid #76928b90;border-radius:10px;color:#183a3b;background:#fffef7;box-shadow:0 2px 8px #071e2615;cursor:pointer;font:600 20px/1 Georgia,serif}
+      button span{font-size:14px}button:hover,button[aria-expanded=true]{background:#d7eee5}
+      :focus-visible{outline:3px solid #c46521;outline-offset:2px}
+      fieldset{position:absolute;right:0;top:44px;margin:0;padding:13px;background:#fffef9;border:1px solid #91a9a2;border-radius:13px;width:237px;box-shadow:0 12px 40px #031a2633}
+      legend{float:left;padding:0 5px 7px;font-weight:700;font-size:17px}
+      label{clear:both;display:flex;align-items:center;gap:10px;min-height:38px;border-radius:7px;padding:4px 6px;cursor:pointer}
+      label:hover{background:#eef1ec}label:has(input[type=radio]:checked){color:#095346;background:#d7eee5;font-weight:600}
+      input{accent-color:#086655;width:17px;height:17px;flex:none;margin:0}
+      .remember{border-top:1px solid #c5d3cc;border-radius:0;margin-top:9px;padding-top:11px;font-size:14px}
+      output{display:block;color:#983217;line-height:1.35;font-size:14px}
+    </style>
+    <button type="button" title="Display size" aria-label="Display size" aria-controls="sizes" aria-expanded="false">A<span>a</span></button>
+    <fieldset id="sizes" hidden><legend>Display size</legend>
+      ${Object.entries(choices).map(([value,name])=>'<label><input type="radio" name="size" value="'+value+'">'+name+'</label>').join('')}
+      <label class="remember"><input id="keep" type="checkbox">${location.protocol==='file:'?'Remember in this browser':'Remember across games'}</label>
+      <output role="status"></output>
+    </fieldset>`;
+    const button = ui.querySelector('button'), panel = ui.querySelector('fieldset');
+    button.onclick = () => {
+      if (!panel.hidden) return closePanel(true);
+      button.setAttribute('aria-expanded','true');
+      panel.hidden = false;
+      ui.querySelector('input:checked').focus({preventScroll:true});
+    };
+    ui.addEventListener('change',e => {
+      const input = e.target;
+      if (input.id === 'keep') remembered = input.checked;
+      else { mode = input.value; local = true; }
+      if (remembered || input.id === 'keep') writePreference();
+      refresh();
+    });
+    ui.addEventListener('keydown',e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {e.preventDefault();closePanel(true);}
+    });
+    for (const event of ['keyup','click','pointerdown','pointerup']) ui.addEventListener(event,e=>e.stopPropagation());
+    document.addEventListener('pointerdown',e => {
+      if (!panel.hidden && e.target !== host) closePanel(false);
+    },true);
+    host.addEventListener('focusout',e => {
+      if (!panel.hidden && e.relatedTarget !== host && !ui.contains(e.relatedTarget)) closePanel(false);
+    });
+    document.body.appendChild(host);
+    apply();
+  }
+  if (desktop.matches) readPreference();
+  apply();
+  function resize() {
+    if (desktop.matches && (!ui || host.hidden)) {
+      if (!local) readPreference();
+      mount();
+    }
+    apply();
+  }
+  window.addEventListener('resize',resize);
+  window.addEventListener('storage',event => {
+    if (desktop.matches && (event.key === key || event.key === null) && !local) {
+      readPreference(); refresh();
+    }
+  });
+  // Games which supply the base stylesheet in JS must append it first.
+  queueMicrotask(() => {
+    document.head.appendChild(style);
+    if (desktop.matches) mount();
+  });
+}
+
 // Game-specific code
+installGameDisplay('stand_by', "/* The two work surfaces share one row, with the radio controls below both. */\nhtml[data-desktop]{--desk:min(var(--ui),calc(min(1.48dvh,1vw) + .34 * var(--ui)),2.44dvh)}\nhtml[data-desktop] body{display:grid;align-items:center;padding-block:1.5dvh}\nhtml[data-desktop] .wrap{width:min(100% - 112px,calc(var(--desk) * 36));max-width:none;font-size:var(--desk)}\nhtml[data-desktop] .wrap:has(#desk){width:min(100% - 112px,calc(var(--desk) * 61))}\nhtml[data-desktop] #desk{min-height:0}\nhtml[data-desktop] #desk.duty:has(#work){min-height:min(96dvh,calc(var(--desk) * 43))}\nhtml[data-desktop] #desk:has(.quiet){min-height:calc(var(--desk) * 33)}\nhtml[data-desktop] :is(.top,#desk .top){height:calc(var(--desk) * 3.2);padding-inline:calc(var(--desk) * 1.3)}\nhtml[data-desktop] :is(.top button,#desk .top button,.link,.links button,.foot button,.home .nextDue){font-size:calc(var(--desk) * .9);min-height:calc(var(--desk) * 2.35)}\nhtml[data-desktop] :is(.kicker,.top .kicker,#desk .kicker,.badge,.columns,.chapterline .kicker){font-size:calc(var(--desk) * .8)}\nhtml[data-desktop] .icon{width:calc(var(--desk) * 1.28);height:calc(var(--desk) * 1.28)}\nhtml[data-desktop] #work{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:calc(var(--desk) * .65) calc(var(--desk) * 1.55);padding:calc(var(--desk) * .7) calc(var(--desk) * 1.35) var(--desk);align-items:start;align-content:center}\nhtml[data-desktop] #work>:not(.slip){grid-column:2}\nhtml[data-desktop] #work .slip{grid-column:1;grid-row:1 / span 3;align-self:stretch;padding:calc(var(--desk) * 1.25)}\nhtml[data-desktop] #work:has(.compass) .slip{grid-row:1 / span 4}\nhtml[data-desktop] #work:has(#log[hidden]) .slip{grid-row:1 / span 2}\nhtml[data-desktop] #work:has(#log[hidden]):has(.compass) .slip{grid-row:1 / span 3}\nhtml[data-desktop] #work :is(.chartHead,.compass,.log,.receipt){margin:0}\nhtml[data-desktop] #work #receipt:not(:empty){grid-column:1 / -1;font-size:calc(var(--desk) * .88)}\nhtml[data-desktop] #receipt:empty{display:none}\nhtml[data-desktop] #work .order{margin-top:calc(var(--desk) * 1.2);font-size:calc(var(--desk) * 1.3)}\nhtml[data-desktop] #work .order b{font-size:calc(var(--desk) * 1.24)}\nhtml[data-desktop] .message{font-size:calc(var(--desk) * 1.4);padding:var(--desk);margin-top:calc(var(--desk) * 1.3);line-height:1.4}\nhtml[data-desktop] :is(.subnote,.compass,.legs small,#pinTag,#pairStep,.hint){font-size:calc(var(--desk) * .87)}\nhtml[data-desktop] :is(.legs div,.code){font-size:var(--desk)}\nhtml[data-desktop] .legs strong{font-size:calc(var(--desk) * 1.25)}\nhtml[data-desktop] .legs div{padding-block:calc(var(--desk) * .7)}\nhtml[data-desktop] :is(.ribbon,.key,.legs){margin-top:calc(var(--desk) * 1.3)}\nhtml[data-desktop] .ribbon .pip{height:calc(var(--desk) * .47);width:calc(var(--desk) * .47)}\nhtml[data-desktop] .ribbon .dash{width:calc(var(--desk) * 1.2)}\nhtml[data-desktop] .duty4 em{font-size:calc(var(--desk) * 1.1)}\nhtml[data-desktop] .key{padding-top:var(--desk);row-gap:calc(var(--desk) * .8)}\nhtml[data-desktop] .key div{font-size:var(--desk);gap:calc(var(--desk) * .37)}\nhtml[data-desktop] .key .pip{width:calc(var(--desk) * .26);height:calc(var(--desk) * .26)}\nhtml[data-desktop] .key .dash{width:calc(var(--desk) * .6)}\nhtml[data-desktop] .grid{margin:calc(var(--desk) * 1.55) calc(var(--desk) * .62) calc(var(--desk) * .62) calc(var(--desk) * 1.6)}\nhtml[data-desktop] #desk .point{height:min(8.45dvh,calc(var(--desk) * 4.1))}\nhtml[data-desktop] .point:before{width:calc(var(--desk) * .52);height:calc(var(--desk) * .52)}\nhtml[data-desktop] .point:is(.origin,.correct,[aria-pressed=true]):after{width:calc(var(--desk) * 2.12);height:calc(var(--desk) * 2.12);font-size:var(--desk)}\nhtml[data-desktop] :is(.col,.rank){font-size:calc(var(--desk) * .92)}\nhtml[data-desktop] :is(.choice,.columns){padding-inline:calc(var(--desk) * .92)}\nhtml[data-desktop] .columns{min-height:calc(var(--desk) * 2)}\nhtml[data-desktop] :is(.choice,.route .choice){font-size:calc(var(--desk) * 1.04);min-height:min(9.9dvh,calc(var(--desk) * 4.75))}\nhtml[data-desktop] .choice small{font-size:calc(var(--desk) * .84)}\nhtml[data-desktop] .route .choice span:first-child{font-size:calc(var(--desk) * .92)}\nhtml[data-desktop] .route .choice span:last-of-type{font-size:calc(var(--desk) * 1.2)}\nhtml[data-desktop] #log{font-size:calc(var(--desk) * 1.02);min-height:calc(var(--desk) * 2.8)}\nhtml[data-desktop] :is(#dock,.tray){padding:calc(var(--desk) * .75) calc(var(--desk) * 1.35) calc(var(--desk) * 1.1)}\nhtml[data-desktop] .dispatch{font-size:calc(var(--desk) * .9);min-height:calc(var(--desk) * 1.3);margin-bottom:calc(var(--desk) * .45)}\nhtml[data-desktop] :is(.station,.idle,.standby){min-height:calc(var(--desk) * 3.95);font-size:var(--desk)}\nhtml[data-desktop] :is(.station span,.station strong,.standby span){font-size:calc(var(--desk) * 1.04)}\nhtml[data-desktop] .solo .station{justify-content:center;gap:calc(var(--desk) * 2)}\nhtml[data-desktop] .solo .station span{font-size:calc(var(--desk) * 1.2)}\nhtml[data-desktop] .solo .station strong{font-size:calc(var(--desk) * 1.12)}\nhtml[data-desktop] .tray select{height:calc(var(--desk) * 2.85);font-size:var(--desk)}\n\n/* Watch selection, workshop, reports and reference. */\nhtml[data-desktop] .mast{aspect-ratio:3.4}\nhtml[data-desktop] h1{font-size:calc(var(--desk) * 4.35)}\nhtml[data-desktop] .title .kicker{font-size:calc(var(--desk) * .72)}\nhtml[data-desktop] .paper{padding:var(--desk) calc(var(--desk) * 1.45)}\nhtml[data-desktop] :is(.home h2,h2){font-size:calc(var(--desk) * 1.94)}\nhtml[data-desktop] :is(.home .blurb#description,.blurb,#guide h2+.blurb){font-size:calc(var(--desk) * 1.15)}\nhtml[data-desktop] :is(.tabs button,.opt select,.seed,.watchrow,.bookrow,#settings summary){font-size:calc(var(--desk) * .96);min-height:calc(var(--desk) * 2.6)}\nhtml[data-desktop] :is(.check,.opt,.prompt,.small,.taskList label,.history p,.history details,.scale,.entry,.indexWays button,.jumps button,.stat strong,.stat span,.intervals,.watchrow small,.watchrow span){font-size:calc(var(--desk) * .89)}\nhtml[data-desktop] :is(.primary,.second,.tray select+.primary,.home .primary,.report .primary,.catalog .second){font-size:var(--desk);min-height:calc(var(--desk) * 2.9)}\nhtml[data-desktop] .home :is(.chapterline,.prompt,.divider,.links){margin-top:calc(var(--desk) * .45)}\nhtml[data-desktop] .home .prompt{padding:calc(var(--desk) * .55) calc(var(--desk) * .75);margin-bottom:calc(var(--desk) * .6)}\nhtml[data-desktop] .foot{padding-block:calc(var(--desk) * .24)}\nhtml[data-desktop] :is(.stat b,.big,.timing .big){font-size:calc(var(--desk) * 1.74)}\nhtml[data-desktop] #guide{width:min(85vw,calc(var(--desk) * 36));padding:calc(var(--desk) * 1.35);font-size:var(--desk)}\nhtml[data-desktop] :is(#guide h3,.history h3,.catalog h3){font-size:calc(var(--desk) * 1.1)}\nhtml[data-desktop] :is(#guide p,#guide .pairNote p,.history .pairNote p,#guide .bookrow){font-size:calc(var(--desk) * .98)}\n");
 const editionParts = {"web": ["\u003c!doctype html>\n\u003chtml lang=\"en\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n\u003ctitle>Stand By \u00b7 Brimvik Radio\u003c/title>\n\u003cmeta name=\"theme-color\" content=\"#0b2630\">\n\u003c/head>\u003cbody>\n\u003c!--\nSTAND BY | Editing the campaign\nPut this page beside stand_by_engine.js and open the page. No build step.\nThe JSON below is the only level source. Keep the engine file unchanged.\nDuplicate a watch, give it an unused uppercase or numeric ID, and change its\ntext, orders and reports. Add chapters with the same structure. No trailing\ncommas or comments in JSON. Workshop > Keep > Build a watch lets you do this\nin-game. Download the new levels or single-file edition before closing.\n\n  tip      Optional instructions below the briefing. Omit if unnecessary.\n  orders   Whole seconds (5 to 600), \"check\" for a surprise estimate,\n           \"pair\" for staggered calls, or [70,40] for a fixed target pair.\n           In [A,B], A is 60/65/70/75/80, A-B is 30/35/40 and B is at least A/2.\n           Which call comes due first is drawn independently for each pair.\n  opening  Optional ordered list of reports, each dealt once.\n  deck     Recurring list. Use [] alone for quiet, [\"*\"] for all types,\n           repeat entries for frequency. The default shuffles each rotation.\n  cycle    Set true to deal the recurring list in written order instead.\n  after    Optional text at relief. Separate paragraphs with \\n\\n.\n\n  Recipe selectors, with an optional @SEED suffix to pin an exact report:\n     radio   radio.length   radio.order       (length clue or B/F order)\n     reckon  reckon.basic   reckon.full       (neither or both legs need two fields)\n     bearing bearing.short  bearing.cross     (edge ray or both directions necessary)\n             bearing.matched                  (both directions, shorter ray length 2)\n             bearing.triad                    (three fixes per pair of posts)\n     caller  caller.plain   caller.negative   (direct or one exclusion)\n     signal  signal.length  signal.one        (length or one group)\n             signal.contrast                  (matched three-way alternatives)\n     log     log.contrast                     (same copy, alternate repairs)\n             log.balanced                     (equal inner and outer error odds)\n  Mixes list one generator per type, in this order. Workshop and debrief\n  pins can go directly in opening or deck. A pin contains no timing order.\n  Codes reproduce choices within an edition, not performance. Keep IDs and\n  existing watches stable when adding content. Change edition if you change\n  existing rules. Avoid a literal closing script tag in JSON text.\n\n  SB3 uses the new schedules in Endless. The engine still recognizes SB1\n  and SB2 codes and their original report recipes. Keep old pins as written.\n  The previous table maps SB1 replay IDs to this edition's watches.\n  Leave it in place when adding watches. Keep existing IDs stable.\n  Each ID can also be linked directly, e.g. #09. A complete replay code\n  after the # repeats the same draw. Saving progress is opt-in per browser.\n  Set custom to true on an extra chapter to exclude it from the main count.\n\n  Optional study on a watch (timed play and Workshop > Pairs)\n  \"study\": {\n    \"lead\": [],\n    \"between\": \"reckon\",\n    \"pairs\": [\n      {\"title\": \"Westward\", \"pins\": [\"log@8MU\", \"log@5YZ\"],\n       \"note\": \"Working back from A3 distinguishes the two copies.\"}\n    ]\n  }\n  For a new play the engine chooses one pair, shuffles its two pins and\n  replaces opening with lead, first pin, between, second pin. Then it deals\n  the regular deck. A pin fixes a complete slip. Use two of the same kind\n  with different answers. Write the note so it works in either order. Only\n  the debrief shows the note. Existing C codes keep the ordinary opening,\n  and P codes include the comparison. Keep the ordering of pairs stable.\n  You can also keep two compatible reports in the tray and select\n  Build a watch > Use these reports as a pair. The editor asks for the\n  intervening report type and the explanation to show after both are filed.\n-->\n\u003cscript type=\"application/json\" id=\"levels\">\n", "\n\u003c/script>\n\u003cmain id=\"root\" class=\"wrap\">Opening Brimvik Radio\u2026 For the website, place stand_by_engine.js next to this HTML file. For a local phone copy, use stand_by_phone.html.\u003c/main>\u003cdialog id=\"guide\">\u003c/dialog>\n\u003cscript src=\"stand_by_engine.js\">\u003c/script>\n\u003c/body>\u003c/html>\n"], "phone": ["\u003c!doctype html>\n\u003chtml lang=\"en\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n\u003ctitle>Stand By \u00b7 Brimvik Radio\u003c/title>\n\u003cmeta name=\"theme-color\" content=\"#0b2630\">\n\u003c/head>\u003cbody>\n\u003c!--\nSTAND BY | Editing the campaign\nPut this page beside stand_by_engine.js and open the page. No build step.\nThe JSON below is the only level source. Keep the engine file unchanged.\nDuplicate a watch, give it an unused uppercase or numeric ID, and change its\ntext, orders and reports. Add chapters with the same structure. No trailing\ncommas or comments in JSON. Workshop > Keep > Build a watch lets you do this\nin-game. Download the new levels or single-file edition before closing.\n\n  tip      Optional instructions below the briefing. Omit if unnecessary.\n  orders   Whole seconds (5 to 600), \"check\" for a surprise estimate,\n           \"pair\" for staggered calls, or [70,40] for a fixed target pair.\n           In [A,B], A is 60/65/70/75/80, A-B is 30/35/40 and B is at least A/2.\n           Which call comes due first is drawn independently for each pair.\n  opening  Optional ordered list of reports, each dealt once.\n  deck     Recurring list. Use [] alone for quiet, [\"*\"] for all types,\n           repeat entries for frequency. The default shuffles each rotation.\n  cycle    Set true to deal the recurring list in written order instead.\n  after    Optional text at relief. Separate paragraphs with \\n\\n.\n\n  Recipe selectors, with an optional @SEED suffix to pin an exact report:\n     radio   radio.length   radio.order       (length clue or B/F order)\n     reckon  reckon.basic   reckon.full       (neither or both legs need two fields)\n     bearing bearing.short  bearing.cross     (edge ray or both directions necessary)\n             bearing.matched                  (both directions, shorter ray length 2)\n             bearing.triad                    (three fixes per pair of posts)\n     caller  caller.plain   caller.negative   (direct or one exclusion)\n     signal  signal.length  signal.one        (length or one group)\n             signal.contrast                  (matched three-way alternatives)\n     log     log.contrast                     (same copy, alternate repairs)\n             log.balanced                     (equal inner and outer error odds)\n  Mixes list one generator per type, in this order. Workshop and debrief\n  pins can go directly in opening or deck. A pin contains no timing order.\n  Codes reproduce choices within an edition, not performance. Keep IDs and\n  existing watches stable when adding content. Change edition if you change\n  existing rules. Avoid a literal closing script tag in JSON text.\n\n  SB3 uses the new schedules in Endless. The engine still recognizes SB1\n  and SB2 codes and their original report recipes. Keep old pins as written.\n  The previous table maps SB1 replay IDs to this edition's watches.\n  Leave it in place when adding watches. Keep existing IDs stable.\n  Each ID can also be linked directly, e.g. #09. A complete replay code\n  after the # repeats the same draw. Saving progress is opt-in per browser.\n  Set custom to true on an extra chapter to exclude it from the main count.\n\n  Optional study on a watch (timed play and Workshop > Pairs)\n  \"study\": {\n    \"lead\": [],\n    \"between\": \"reckon\",\n    \"pairs\": [\n      {\"title\": \"Westward\", \"pins\": [\"log@8MU\", \"log@5YZ\"],\n       \"note\": \"Working back from A3 distinguishes the two copies.\"}\n    ]\n  }\n  For a new play the engine chooses one pair, shuffles its two pins and\n  replaces opening with lead, first pin, between, second pin. Then it deals\n  the regular deck. A pin fixes a complete slip. Use two of the same kind\n  with different answers. Write the note so it works in either order. Only\n  the debrief shows the note. Existing C codes keep the ordinary opening,\n  and P codes include the comparison. Keep the ordering of pairs stable.\n  You can also keep two compatible reports in the tray and select\n  Build a watch > Use these reports as a pair. The editor asks for the\n  intervening report type and the explanation to show after both are filed.\n-->\n\u003cscript type=\"application/json\" id=\"levels\">\n", "\n\u003c/script>\n\u003cmain id=\"root\" class=\"wrap\">Opening Brimvik Radio\u2026 Open this file in a browser with JavaScript enabled.\u003c/main>\u003cdialog id=\"guide\">\u003c/dialog>\n", "\n\u003c/body>\u003c/html>\n"]};
 const style=document.createElement('style');
 style.textContent="\n:root{--night:#0c2731;--navy:#123744;--line:#cfc9b5;--ink:#132f37;--sea:#00675f;--paper:#f6f1e3;--milk:#fffdf3;--gold:#ffc266;--mint:#9cddd1;--muted:#4c6263;--mono:ui-monospace,'Courier New',monospace;--serif:Georgia,'Times New Roman',serif}\n*{box-sizing:border-box}\nhtml{background:#071c25;color:var(--ink);font:16px/1.42 system-ui,sans-serif;-webkit-text-size-adjust:100%}\nbody{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 52% 16%,#163c48,transparent 74%);padding:env(safe-area-inset-top) 0 0}\nbutton,input{font:inherit;color:inherit}\nbutton{appearance:none;cursor:pointer;touch-action:manipulation;background:none;border:none;padding:0;font-weight:650;-webkit-tap-highlight-color:transparent}\nbutton:active{filter:brightness(.88)}\nbutton:disabled{cursor:default;opacity:.55}\n:focus-visible{outline:3px solid #df7320;outline-offset:2px}\np,h1,h2,h3{margin:0}\np+p{margin-top:10px}\nh1,h2,.big{font-family:var(--serif);font-weight:500;line-height:1.03;letter-spacing:-1px}\nh2{font-size:32px}\n.small{font-size:14px;color:var(--muted)}\n.kicker,.code,.badge{font:700 12px/1.3 var(--mono);letter-spacing:1.35px;text-transform:uppercase}\n.code{font-size:16px;letter-spacing:.6px}\n.row,.top,.between,.links,.tray,.frame,.tabs{display:flex;align-items:center;gap:10px}\n.between,.top,.links,.tray{justify-content:space-between}\nsvg{display:block}\n.icon{width:21px;height:21px;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}\n.wrap{max-width:520px;margin:auto;background:var(--night);min-height:100dvh}\n.top{padding:0 18px;background:var(--night);height:52px;color:var(--paper)}\n.top .icon{color:var(--gold)}\n.top button{min-height:40px;color:var(--mint);font-size:14px}\n.top .row{gap:8px}\n.mast{position:relative;isolation:isolate;background:#123945;overflow:hidden;aspect-ratio:500/200}\n.mast svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}\n.title{position:absolute;left:5%;top:15%;color:var(--milk)}\nh1{font-size:clamp(50px,13.3vw,72px);letter-spacing:-3px}\nh1 i{font-weight:400}\n.title .kicker{color:#ffd498;display:block;margin-top:8px;font-size:11px}\n.paper{background:var(--paper);padding:18px clamp(15px,5vw,25px);padding-bottom:max(15px,env(safe-area-inset-bottom))}\n.blurb{font:19px/1.34 var(--serif)}\n.divider{border-top:1px solid var(--line);margin:16px 0 12px}\n.section{color:var(--sea);margin:16px 0 7px}\n.tabs{border-radius:8px;background:#dfdfcf;gap:3px;padding:3px}\n.tabs button{flex:1;border-radius:6px;font-size:15px;min-height:41px;letter-spacing:-.25px}\n.tabs button[aria-pressed=true]{background:var(--navy);color:var(--milk);box-shadow:0 1px 3px #0a283644}\n#description{margin:10px 0 0;font-size:15px}\n#description:empty{display:none}\n.time button{font:700 16px var(--mono)}\n.time{margin:12px 0 0}\n.time button[aria-pressed=true]{background:var(--sea)}\n.check{display:flex;align-items:center;gap:9px;font-size:14px;min-height:38px;font-weight:550}\n.check input{margin:0;width:19px;height:19px;accent-color:var(--sea)}\n.primary,.second{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;border-radius:8px;padding:9px 14px;width:100%;font-size:16px}\n.primary{background:var(--gold);color:#29271c;box-shadow:0 3px #bf7834}\n.second{background:var(--navy);color:var(--milk);box-shadow:0 2px #071f25}\n.paper>.primary,.paper>.second{margin-top:12px}\n.links{margin-top:9px;gap:4px}\n.links button,.link{color:var(--sea);min-height:40px;font-size:14px}\n.foot{text-align:center;color:#aec6c9;font:12px/1.5 var(--mono);padding:15px 12px max(18px,env(safe-area-inset-bottom))}\n#desk{display:flex;flex-direction:column;min-height:100dvh;min-height:calc(100dvh - env(safe-area-inset-top));color:var(--milk)}\n#desk .top{padding:0 14px;height:45px}\n#desk .top button{color:var(--mint);padding:0 4px;min-width:38px}\n#desk .top button .icon{color:var(--mint)}\n#desk .top .kicker{font-size:11px}\n.pad{padding:0 13px 10px;flex:1}\n.slip{background:var(--paper);color:var(--ink);padding:12px 14px 13px;border-radius:9px;position:relative}\n.slip .kicker{color:var(--sea);font-size:11px}\n.badge{font-size:10px;background:#e2e2d0;border-radius:4px;padding:4px 6px;letter-spacing:1px}\n.order{margin:8px 0 0;font:18px/1.25 var(--serif)}\n.order b{font:bold 17px var(--mono)}\n.ribbon{display:flex;align-items:center;gap:12px;margin:9px 0 0}\n.tape{display:flex;align-items:center;gap:4px}\n.pip{width:7px;height:7px;border-radius:5px;background:currentColor;display:block}\n.pip.dash{width:19px}\n.ribbon .tape{padding:10px 8px;background:#fffbed;border-radius:5px;border:1px dashed #bfb89d}\n.key{display:grid;gap:6px 0;grid-template-columns:repeat(30,1fr);border-top:1px solid #d4ccb7;padding-top:9px;margin-top:10px}\n.key div{grid-column:span 5;display:flex;gap:3px;flex-direction:column;align-items:center;font:bold 13px var(--mono);color:#225156}\n.key .tape{gap:2px}\n.key .pip{width:4px;height:4px}\n.key .dash{width:10px}\n.key div:nth-child(n+7){grid-column:span 6}\n.key .tape:empty{width:1px}\n.legs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}\n.legs div{border:1px solid var(--line);background:#fffcef;border-radius:5px;text-align:center;padding:7px 2px;font-weight:700;font-size:14px}\n.legs strong{font:700 18px var(--mono);display:block}\n.legs small{font-weight:550;font-size:13px;color:var(--muted)}\n.subnote{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.3}\n.chartHead{margin:12px 0 7px;color:#bad9d8}\n.chartHead .kicker{font-size:11px}\n.seamap{background:radial-gradient(ellipse at 70% 75%,#205362,#133944 70%);position:relative;border:1px solid #49707a;border-radius:9px;overflow:hidden;isolation:isolate}\n.water{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}\n.grid{display:grid;grid-template-columns:repeat(6,1fr);margin:22px 9px 9px 24px;background:linear-gradient(90deg,transparent calc(50% - .5px),#acd0c643 0 calc(50% + .5px),transparent 0) 0 0/16.666667% 100%,linear-gradient(transparent calc(50% - .5px),#acd0c643 0 calc(50% + .5px),transparent 0) 0 0/100% 20%}\n.point{height:clamp(40px,min(6.35dvh,14.2vw),64px);display:grid;place-items:center;position:relative}\n.point:before{content:'';width:7px;height:7px;border-radius:50%;border:1px solid #97bcb9;background:#173e49}\n.point[aria-pressed=true]:before,.point.correct:before,.point.origin:before{display:none}\n.point[aria-pressed=true]:after,.point.correct:after,.point.origin:after{content:attr(data-id);position:absolute;display:grid;place-items:center;width:33px;height:33px;border:2px solid var(--gold);background:var(--gold);color:#172a30;font:700 16px var(--mono);border-radius:50%}\n.point.origin:after{border-style:dashed;border-color:#aaddd2;background:#0f343e;color:#b8f7ee}\n.point[aria-pressed=true].origin:after{background:var(--gold);color:var(--ink);border-color:var(--gold)}\n.point.correct:after{background:#c3f3dd;color:#102e36;border-color:white}\n.col,.rank{position:absolute;display:block;font:700 13px var(--mono);color:#e0f4e8;pointer-events:none}\n.col{bottom:100%;padding:3px}\n.rank{right:100%;padding:0 6px}\n.log{margin:10px 0 0;min-height:44px;background:#d1ece3;color:#143540;box-shadow:0 2px #467a79}\n.log:disabled{background:#22434e;color:#e0e9e6;opacity:1;box-shadow:none}\n.receipt{margin-top:10px;font-size:13px;color:#c5dcdd;line-height:1.4}\n.duty .receipt{min-height:1.4em}\n.receipt b{color:var(--gold)}\n.tray{background:#102c36;padding:10px 15px max(14px,env(safe-area-inset-bottom));border-top:1px solid #38606b;position:sticky;bottom:0;z-index:4}\n.tray .primary{width:auto;min-width:46%;font-size:16px;min-height:48px}\n.tray .kicker{font-size:10px;color:var(--mint);margin-bottom:4px;display:block}\n.tray b{font:700 19px var(--mono)}\n.tray .small{color:#d3e6e5}\n.quiet{margin:auto;padding:32px 24px;text-align:center}\n.quiet h2{color:var(--paper);font-size:38px}\n.quiet p{margin:12px auto 0;max-width:26ch;color:#c0d4d3}\n#guide{border:0;border-radius:13px;color:var(--ink);background:var(--paper);width:min(94%,480px);max-height:84dvh;padding:19px;overscroll-behavior:contain}\n#guide::backdrop{background:#04191fd1}\n#guide h3,.history h3{font-size:16px;margin:15px 0 5px;color:var(--sea)}\n#guide p,.history p{font-size:14px}\n#guide .second{margin-top:14px}\n#guide .between button{min-width:37px;min-height:37px}\nbody:has(dialog[open]){overflow:hidden}\n.big{font-size:39px;margin:8px 0 13px}\n.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:11px 0}\n.stat{border:1px solid var(--line);border-radius:7px;padding:11px 10px;background:var(--milk)}\n.stat b{font:bold 25px var(--mono);display:block}\n.stat span{font-size:13px;color:var(--muted)}\n.history details{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}\n.history summary{cursor:pointer;font-weight:650}\n.history details p{margin-top:6px;color:var(--muted)}\n#guess{display:flex;gap:8px;flex-direction:column;margin-top:18px}\ninput[type=number]{font:700 28px var(--mono);padding:10px;width:100%;margin-bottom:3px;border-radius:7px;background:var(--milk);border:1px solid var(--line)}\n@media(min-width:560px){body{padding-top:18px;padding-bottom:18px}.wrap{border-radius:14px;overflow:clip;min-height:0;box-shadow:0 12px 60px #03111a60}#desk{min-height:calc(100dvh - 36px)}}\n@media(max-height:760px){.point{height:clamp(37px,6dvh,46px)}.order{font-size:17px}.pad{padding-bottom:7px}.tray{padding-block:7px 10px}.slip{padding:9px 11px}.chartHead{margin:8px 0 5px}.receipt{margin-top:7px}.key{gap:5px 0}}\n@media(max-width:355px){.top{padding-inline:10px}.kicker{font-size:10px}.pad{padding-inline:9px}.slip{padding-inline:9px}.key .tape{gap:1px}.key .dash{width:8px}.ribbon .dash{width:16px}.tray .primary{font-size:14px}.tray b{font-size:16px}.tabs button{font-size:14px}.legs small{font-size:12px}}\n.key .dash{width:clamp(7px,2.38vw,10px)}\n#guide .primary{margin-top:10px}\n@media(max-height:625px){\n#desk .top{height:38px}.slip{padding-block:6px}.ribbon{margin-top:4px}.ribbon .tape{padding:7px}\n.order{margin-top:5px;font-size:16px}.key{padding-top:6px;margin-top:6px;gap:4px 0}.key div{font-size:12px}\n.chartHead{margin:5px 0 3px}.chartHead .kicker{font-size:10px}.grid{margin-bottom:4px}\n.point{height:clamp(34px,6.2dvh,37px)}.log{margin-top:6px;min-height:38px}\n.receipt{margin-top:6px;font-size:12px}.pad{padding-bottom:4px}.tray .primary{min-height:42px}\n.tray{padding:5px 12px max(8px,env(safe-area-inset-bottom))}\n}\n[hidden]{display:none!important}\n.timing{background:var(--navy);color:var(--milk);padding:14px 15px 12px;border-radius:9px;margin:10px 0 0}\n.timing.fine{background:#075550}\n.timing.off{background:#703821}\n.timing .kicker{color:#ffda99;font-size:11px}\n.timing .big{font-size:clamp(32px,9.8vw,44px);margin:6px 0}\n.reading{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}\n.intervals{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;border-top:1px solid #ffffff45;margin-top:10px;padding-top:8px;font-size:13px}\n.intervals b{font:700 15px var(--mono)}\n.reply{margin:14px 2px;font-size:18px}\n.stat strong{display:block;font-size:13px;font-weight:600;letter-spacing:-.2px;color:var(--sea)}\n.stat b{margin:5px 0 0}\n.scale{border-block:1px solid var(--line);padding:6px 0;margin:10px 0;font-size:14px}\n.scale div{display:flex;justify-content:space-between;line-height:1.7}\n.entry{padding:9px 0 2px;font-size:14px}\n.entry+.entry{margin-top:8px;border-top:1px dotted var(--line)}\n.history summary{padding:3px 0}\n.report .primary{margin-top:17px}\n@media(max-width:365px){.stat{padding:9px 6px}.stat strong{font-size:12px}.timing{padding:12px}.intervals{font-size:12px}.intervals b{font-size:13px}.reading{font-size:15px}}\n.message{border-left:3px solid #b87435;background:#fffaf0;margin-top:10px;padding:10px 12px;font:19px/1.32 var(--serif)}\n.hint,.compass{color:#c3dcd9;font-size:13px}\n.compass{margin:11px 0 0}\n.ledger{border:1px solid #527680;border-radius:10px;overflow:hidden;background:#153d48;color:#f6f5e7}\n.columns,.choice{display:grid;grid-template-columns:35% 1fr 1fr 20px;align-items:center;gap:2px;text-align:left;padding:0 12px}\n.columns{font:700 12px var(--mono);letter-spacing:1px;text-transform:uppercase;min-height:34px;background:#0b303b;color:#9ed2cc}\n.choice{width:100%;border-top:1px solid #46717c;min-height:clamp(55px,8dvh,76px);font-size:clamp(14px,3.85vw,17px);font-weight:500}\n.choice:nth-child(odd){background:#1a454f}\n.choice span:first-child{font-weight:700}\n.choice small{display:block;font-weight:450;font-size:13px;opacity:.85}\n.choice i{justify-self:end;height:16px;width:16px;border-radius:50%;border:1px solid #88b8b9}\n.choice[aria-pressed=true]{background:var(--gold);color:var(--ink)}\n.choice[aria-pressed=true] i{background:var(--ink);box-shadow:inset 0 0 0 3px var(--gold);border-color:var(--ink)}\n.choice.correct{background:#bceadd;color:#073933}\n.choice.correct i{border:none;display:grid;place-content:center;font:700 18px var(--mono)}\n.choice.correct i:before{content:'✓'}\n.choice:focus-visible{outline-offset:-4px}\n.route .columns,.route .choice{grid-template-columns:22% 1fr 23% 20px}\n.route .choice{font:700 17px var(--mono)}\n.route .choice span:first-child{font-size:14px;opacity:.83}\n.route .choice span:last-of-type{font-size:20px}\n.tray select{width:51%;min-width:0;font:600 16px system-ui;color:#def6f1;background:#173e49;border:1px solid #59828a;border-radius:7px;height:45px;padding:0 3px}\n.tray:has(select){gap:7px;padding-inline:10px}\n.tray select+.primary{font-size:15px;padding-inline:6px}\n.duty4 .ribbon{gap:6px;flex-wrap:wrap}\n.duty4 .ribbon .tape{padding:7px;gap:4px}\n.duty4 em{font:700 17px/17px var(--mono);color:#a03814}\n.duty4 .order{font-size:17px}\n@media(max-width:370px){\n .columns,.choice{padding:0 8px;grid-template-columns:34% 1fr 1fr 17px}\n .choice{font-size:13px}.tray select{font-size:14px}.tray select+.primary{font-size:13px}\n .duty4 .order{font-size:16px}\n}\n@media(max-height:675px){\n .choice{min-height:47px}.columns{min-height:28px}.message{padding:6px 9px;font-size:17px}\n .compass,.hint{font-size:12px}.compass{margin:7px 0 0}.chartHead{margin-top:7px}\n .duty4 .ribbon .tape{padding:5px}.duty4 .order{font-size:16px}\n}\n.receipt{scroll-margin-bottom:calc(86px + env(safe-area-inset-bottom))}\n.receipt:has(.explain){color:#e3f0ed;font-size:14px}\n.explain{display:block;margin-top:3px}\n.home #description{line-height:1.4}\n.home .divider{margin:12px 0 5px}\n#dock{position:sticky;bottom:0;background:#0b2630;padding:7px 13px max(12px,env(safe-area-inset-bottom));border-top:1px solid #47707a;z-index:5}\n.dispatch{display:flex;align-items:center;gap:7px;min-height:20px;font:600 13px system-ui;color:#d8efec;margin-bottom:6px}\n.dispatch .icon{color:var(--gold);width:17px;height:17px}\n.lines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}\n.lines.solo{grid-template-columns:1fr}\n.station,.idle,.standby{border-radius:8px;display:flex;min-height:59px;align-items:center;justify-content:center}\n.station{flex-direction:column;gap:2px;padding:6px 4px;line-height:1.24;background:var(--gold);color:#22281c;box-shadow:0 3px #b87232}\n.station span{font-size:16px;font-weight:750}\n.station strong{font:700 15px var(--mono)}\n.lines .station:nth-child(2){background:#a3e2cf;color:#0b3436;box-shadow:0 3px #479780}\n.solo .station{flex-direction:row;justify-content:space-around;gap:10px}\n.solo .station span{font-size:18px}\n.solo .station strong{font-size:17px}\n.idle{border:1px dashed #60818a;font-size:14px;color:#bed6d6}\n.standby{background:#194455;color:#fffef5;gap:13px;justify-content:flex-start;padding:7px 12px}\n.standby .icon{color:var(--gold)}\n.standby b,.standby span{display:block}\n.standby span{font-size:14px}\n#guide .urgent{font-weight:700;color:#963808;margin:10px 0}\n.inGuide{margin:14px 0}\n.inGuide .idle{color:var(--muted)}\n.incoming{color:var(--sea);margin:0 0 9px}\n#guide h2+.blurb{font-size:20px;margin:15px 0}\n.scoreline,.bookrow,.rowline{display:flex;align-items:center;justify-content:space-between}\n.scoreline small{font:600 20px var(--serif);letter-spacing:0}\n.scoreline div{font-size:14px;text-align:right}\n.stats small{font:600 15px system-ui}\n.history details.timed{padding:0}\n.timed summary{list-style:none}\n.timed summary::-webkit-details-marker{display:none}\n.rowline{display:grid;grid-template-columns:1.05fr 1.05fr .6fr;gap:3px;min-height:38px;font-variant-numeric:tabular-nums}\n.rowline strong{text-align:right;color:var(--sea);font:700 16px var(--mono)}\n.rowline b:before{content:'›';display:inline-block;margin-right:6px;color:var(--sea)}\n.timed[open] .rowline b:before{transform:rotate(90deg)}\n.rowline span{color:var(--muted);font-weight:500}\n.history .dispatchQuote{font:17px/1.25 var(--serif);padding-bottom:10px;color:var(--ink)}\n.bookrow{width:100%;flex-wrap:wrap;gap:5px;text-align:left;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}\n.bookrow span{color:var(--sea)}\n.bookrow small{font-weight:500;color:var(--muted);width:100%}\n@media(max-height:760px){\n #dock{padding:5px 10px max(8px,env(safe-area-inset-bottom))}\n .dispatch{font-size:12px;min-height:15px;margin-bottom:4px}\n .station,.idle,.standby{min-height:48px}\n .station{gap:1px;padding:4px 2px}\n .station span{font-size:15px}.station strong{font-size:14px}\n .duty .point{height:clamp(32px,5.7dvh,43px)}\n}\n@media(max-width:355px){\n .station span,.station strong{font-size:14px}\n .solo .station span,.solo .station strong{font-size:15px}\n .standby span,.rowline,.dispatch{font-size:12px}\n .home .tabs button{font-size:13px}\n #guide{padding:15px}\n}\n@media(max-height:610px){\n .duty .point{height:clamp(32px,5.9dvh,36px)}\n .duty .receipt{font-size:11px}\n}\n.rowline small{display:block;font-size:12px;font-weight:650;color:var(--ink)}\n.rowline{min-height:44px}\n@media(max-height:610px){\n .duty .route .choice{min-height:44px}\n .duty .compass{font-size:11px;margin-top:4px}\n .duty .receipt{margin-top:4px}\n .duty .duty5 .subnote{margin-top:4px}\n}\n.chapterline{margin:12px 0 4px;gap:4px}\n.chapterline .kicker{font-size:11px;letter-spacing:.55px;color:var(--sea)}\n.chapterline button{white-space:nowrap}\n.home h2{font-size:31px}\n.home .blurb#description{font-size:18px;line-height:1.36}\n.home #description+.small{margin-top:12px}\n.prompt{padding:10px 12px;background:#e3ecdf;color:#20474a;border-left:3px solid #087368;margin:12px 0;font-size:14px}\n.pairfields,.taskList{display:grid;grid-template-columns:1fr 1fr;gap:0 9px}\n@media(max-width:365px){.home .pairfields{grid-template-columns:46fr 54fr}}\n.opt{display:block;min-width:0;font-size:14px;color:var(--sea);font-weight:700;margin:12px 0 4px}\n.opt select,.seed{display:block;min-width:0;width:100%;border:1px solid #a7b8af;border-radius:7px;background:#fffdf6;padding:10px 6px;font:16px system-ui;color:var(--ink);margin-top:5px}\n.seed{font:15px var(--mono)}\n#settings{margin:6px 0 10px}\n#settings summary{font-weight:650;font-size:15px;color:var(--sea);padding:7px 0;cursor:pointer}\n.taskList label{font-size:13px;line-height:1.2}\n.check input{flex:none}\n.catalog h3{margin:24px 0 3px;font:700 17px var(--serif);color:var(--sea)}\n.catalog h3 span{font:600 13px var(--mono);padding-right:6px}\n.catalog h2+.small{margin:8px 0}\n.bookrow{min-height:45px}\n#pinTag{font:12px var(--mono);color:var(--mint)}\n#receipt{overflow-wrap:anywhere}\n.tray select{max-width:51%;text-overflow:ellipsis}\n@media(max-width:440px){\n .tray #task{flex:1;max-width:none;font-size:14px}\n .tray #task+.primary{min-width:0;width:110px;font-size:13px;line-height:1.2}\n}\n@media(max-width:340px){.tray #task{font-size:13px}.tray #task+.primary{width:98px}}\n#work .links{margin-top:0}\n#work .links button{color:var(--mint)}\n.training .top .row{gap:4px}\n.training .top button{font-size:13px}\n.training .top .icon{display:none}\n.report .kicker{overflow-wrap:anywhere}\n.report .blurb{margin-top:15px}\n.report .between .link{padding:0 4px}\n#guide .link{display:block;margin:6px auto}\n#guide .between .link{margin:0}\n#guide code{font-size:12px}\n#guide .downloadNote{margin-top:7px;text-align:center;color:var(--muted)}\n#fileNote:empty{margin:0}\n.urgent{margin-bottom:10px}\n@media(max-width:365px){.chapterline .kicker{font-size:10px}.links button{font-size:13px}.taskList label{font-size:12px}.home .blurb#description{font-size:17px}.training .top{padding:0 7px}}\n.pinEntry{padding:9px 0 4px;border-bottom:1px solid var(--line)}\n.pins details{border:none;padding:0}\n.pins summary code{display:block;margin:3px 0 0 14px;color:var(--sea);font-weight:400;overflow-wrap:anywhere}\n.pins .between{gap:4px}\n.pins .link{font-size:14px;padding-inline:3px}\n.pinbox{padding:10px 0;font-size:14px;border-top:1px solid var(--line)}\n.pinbox summary{cursor:pointer;font-weight:650}\n#pinin{margin-top:9px}\n#pinerr:not(:empty){color:#95331b;margin-bottom:10px}\n#author .pairHint{margin-top:12px}\n#author .check{margin-top:6px}\n#fixedIntervals{margin-top:7px;font-size:14px;color:var(--sea)}\n#fixedIntervals summary{font-weight:650;padding:5px 0;cursor:pointer}\n#fixedIntervals div{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:4px 0 10px}\n#fixedIntervals button{min-height:40px;background:#e2ebde;border-radius:6px;font:700 15px var(--mono)}\n#builderError:empty{margin:0}\n.paper,.bookrow b,.opt{overflow-wrap:anywhere}\n#guide .introPair{margin:12px 0 16px}\n.pairNote{padding:10px 12px;background:#e2ebde;border-left:3px solid var(--sea);margin:12px 0}\n#guide .pairNote h3,.history .pairNote h3{margin:0 0 5px}\n.history .pairNote p,#guide .pairNote p{color:var(--ink);font:16px/1.42 var(--serif)}\n.pairSlip{border-bottom:1px solid var(--line);padding:8px 0}\n.pairSlip p{margin:5px 0;color:#385050}\n.pairSlip code{font-size:12px}\n.pairSlip .between span{font:600 14px var(--mono);color:var(--sea)}\n.pairSlip .link{margin:0}\n.training .top button{min-width:36px}\n.training .top .row{gap:5px}\n#pairStep{font:600 14px var(--mono);color:var(--mint)}\n@media(max-width:375px){.training .top{padding-inline:7px;gap:2px}.training .top .row{gap:2px}.training .top button{font-size:12px}.training .top .kicker{letter-spacing:0}}\n\n.foot button{font-size:13px;min-height:42px;color:var(--mint)}\n.foot{padding:7px 8px 14px}\n.history .saveSettings{padding:0}\n.saveSettings summary{display:list-item;line-height:38px}\n.emptyLog{margin:16px 0}\n.store{background:#e5ebdf;border-radius:9px;margin:4px 0 12px;padding:12px}\n.store p{margin-top:8px;line-height:1.42}\n.store .second{margin-top:0}\n.store .second+.second{margin-top:8px}\n.catalog h3{border-bottom:2px solid #9cb9ac;padding-bottom:7px}\n.catalog h3 small{font:600 13px var(--mono);white-space:nowrap}\n.catalog .second{margin:14px 0 10px}\n.indexWays{display:flex;gap:8px}\n.indexWays button,.jumps button{background:#e4e8d9;color:var(--ink);border-radius:7px;min-height:44px;flex:1;font-size:14px}\n.jumps{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:14px 0}\n.jumps button{min-height:40px}\n.watchrow{display:grid;width:100%;grid-template-columns:minmax(30px,max-content) 1fr auto;align-items:center;gap:8px;min-height:51px;text-align:left;padding:6px 7px;border-bottom:1px solid var(--line);font-size:15px}\n.watchrow span{font:600 13px var(--mono);color:var(--sea);max-width:62px;overflow-wrap:anywhere}\n.watchrow small{color:var(--muted);font-size:12px;font-weight:500}\n.watchrow .played{font-weight:bold;color:var(--sea)}\n.watchrow[aria-current=true]{background:#ffdf9e;border-radius:7px;border-color:transparent}\n.catalog>button.link{margin:4px auto;display:block}\n.catalog section{scroll-margin-top:15px}\n#guide .bookrow small{overflow-wrap:anywhere;min-width:0}\n#guide .bookrow{gap:5px}\n#guide #problem{color:#943519}\n#guide .between>.link{min-height:42px}\n.home .nextDue{display:block;margin:8px auto 0;color:var(--sea);padding:7px;font-size:14px}\n.report .seed{flex:1}\n.report .copyBar{display:flex;align-items:center;gap:9px}\n.report .copyBar .link{font-size:14px}\n.report .primary,.catalog .second,.home .primary{height:auto;min-height:48px;padding:10px}\n@media(max-width:365px){.jumps{gap:3px}.watchrow{gap:4px;font-size:14px}.catalog h2{font-size:28px}.catalog .between .small{font-size:12px}.catalog .between .link{font-size:14px}}\n";
@@ -318,7 +621,14 @@ function unpack(record){
  }
  return {id:historyLog.length+1,config:c,paired:c.paired,quiet:c.quiet,seconds,orders,points:orders.reduce((s,o)=>s+o.points,0)/orders.length,reports:slips};
 }
-const saves=createSaveStore({
+// A second tab may inspect another watch without claiming the current save.
+let initialRoute=true;
+const saves=createGuardedStore({
+ onChange(){
+  const settings=root.querySelector('.saveSettings'),status=root.querySelector('.foot');
+  if(settings)settings.outerHTML=saveControls(settings.open);
+  if(status)status.outerHTML=footer();
+ },
  key:saveKey,previous:priorKey?[priorKey]:[],
  decode(d){
   if(d?.format!==1||!Array.isArray(d.results)||!Array.isArray(d.draws))throw Error();
@@ -341,22 +651,26 @@ const saves=createSaveStore({
   return {format:1,mode:screenMode,chosen:list[chosen].id,full,draws:[...slots.values()],recent,pins:saved,results:historyLog.map(pack)};
  }
 });
-function persist(){saves.save()}
+const staleSave=()=>saves.issue==='conflict'||saves.issue==='elsewhere';
+function persist(){if(!initialRoute)saves.save()}
 function toggleSave(forget=false){
+ if(staleSave())return;
  if(forget||saves.enabled)saves.forget();
  else saves.enable();
  if(state==='history')logbook(true);else home();
 }
 function saveStatus(){
- return saves.error?'Saving off':saves.enabled?'Saved here':'Session only';
+ if(saves.pending)return 'Updating…';
+ return saves.issue==='conflict'?'Save changed in another tab · Saving off':saves.error?'Saving off':saves.enabled?'Saved here':'Session only';
 }
 function saveControls(open){
- const clear=saves.error?button('forget','Forget saved data','second'):'';
- const message=saves.error?esc(saves.error):saves.enabled?
+ const clear=saves.error&&!saves.pending?button('forget','Forget saved data','second'):'';
+ const actions=staleSave()?'':clear+button('storage',saves.enabled?'Forget saved data':'Save in this browser','second');
+ const message=saves.pending?'Updating the saved copy…':saves.error?esc(saves.error):saves.enabled?
   'Your progress is saved in this browser. You can delete the saved copy and keep playing.':
   'Your logbook, settings and reports in the tray will be lost when you close or reload this tab.';
  return '<details class="saveSettings"'+(open||saves.error?' open':'')+'><summary>Save settings</summary>'+
-  '<section class="store">'+clear+button('storage',saves.enabled?'Forget saved data':'Save in this browser','second')+
+  '<section class="store">'+actions+
   '<p role="status">'+message+'</p><p>You can’t resume a watch in progress. To keep a watch you’ve created, download the edition.</p></section></details>';
 }
 function footer(){
@@ -1744,6 +2058,6 @@ document.addEventListener('click',e=>{
  if(a==='reveal'&&solved){last='';nextReport(workshop);return}
  if(a==='log'||a==='reveal'){record();return}
 });
-try {rules();saves.load();route()}catch(e){root.textContent='Check the watch definitions. '+e.message;root.classList.add('paper')}
+try {rules();saves.load();route();initialRoute=false}catch(e){root.textContent='Check the watch definitions. '+e.message;root.classList.add('paper')}
 
 })();

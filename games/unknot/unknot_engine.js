@@ -97,6 +97,168 @@ function createSaveStore({key, previous = [], encode, decode, access = () => win
   return {load, enable, save, forget, get enabled() { return enabled; }, get error() { return error; }};
 }
 
+// Compare raw bytes. A missing key and an empty or malformed file are distinct.
+function storageMatches(disk, key, expected) {
+  return disk.getItem(key) === expected;
+}
+
+// Hold one named lock across the read, decision, write and verification. The
+// identity is a save key, or a common family name for a multi-key operation.
+// Local viewers without Web Locks still perform the caller's stale-value check.
+function withStorageLock(key, action) {
+  let started = false, task;
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return actionOnce();
+    task = locks.request(key, actionOnce);
+  } catch (error) {
+    if (started) throw error;
+    return actionOnce();
+  }
+  function actionOnce() {
+    started = true;
+    return action();
+  }
+  // Never replay an action that threw after it acquired the lock.
+  const result = task.catch(error => {
+    if (started) throw error;
+    return actionOnce();
+  });
+  if (typeof window === 'undefined' || !window.removeEventListener) return result;
+  // The browser may ignore this hint. Never bypass a held lock on exit.
+  const warn = event => { event.preventDefault(); event.returnValue = true; };
+  window.addEventListener('beforeunload', warn);
+  return result.finally(() => window.removeEventListener('beforeunload', warn));
+}
+
+// A guarded store remembers the exact bytes this tab saw. Explicit enable,
+// replacement and deletion apply only to that version. For automatic writes a
+// game can merge three validated snapshots. Declining a merge is always safe.
+// The active game is updated only after the underlying store verifies a write.
+function createGuardedStore({key, previous = [], encode, decode, merge, adopt,
+    access = () => window.localStorage, onChange, onWait}) {
+  const keys = [key, ...previous];
+  const snapshot = disk => keys.map(k => disk.getItem(k));
+  const changed = (disk, bytes) => keys.some((k,i) => !storageMatches(disk,k,bytes[i]));
+  const messages = {
+    conflict: 'Another tab changed your save. Saving is off here. Reload to use the saved copy.',
+    elsewhere: 'The save was removed elsewhere. This tab is now session only.',
+    unavailable: 'Browser storage is unavailable. You can keep playing in this tab.',
+    failed: 'Saving failed. You can keep playing in this tab.',
+    removeFailed: 'Could not remove the saved game. Saving is off in this tab.'
+  };
+  let baseline = keys.map(() => null), issue = '', unreadable = false;
+  let enabled = false, queued = '', completion, expected, disk, candidate;
+  function rejectChange(now) {
+    issue = now.every(v => v === null) ? 'elsewhere' : 'conflict';
+    if (issue === 'elsewhere') baseline = now;
+    unreadable = false;
+  }
+  // Recheck immediately before the mutation as well. This also guards against
+  // other writers that don't take our lock, such as an earlier game edition.
+  function check() {
+    if (changed(disk,expected)) {
+      rejectChange(snapshot(disk));
+      throw Error('Save changed during the operation');
+    }
+  }
+  const guarded = {
+    getItem(k) { return disk.getItem(k); },
+    setItem(k,value) { check(); disk.setItem(k,value); expected[0] = value; },
+    removeItem(k) {
+      check();
+      disk.removeItem(k);
+      if (disk.getItem(k) === null) {
+        // Only advance the keys we actually removed. A partial removal must
+        // remain retryable without adopting another tab's edits.
+        baseline[keys.indexOf(k)] = expected[keys.indexOf(k)] = null;
+      }
+    }
+  };
+  const store = createSaveStore({key, previous, access:() => guarded, decode, encode:() => candidate});
+  function resume() {
+    try {
+      disk = access();
+      baseline = snapshot(disk);
+      // Decode only what we actually observed, even if another tab writes now.
+      disk = {getItem:k => baseline[keys.indexOf(k)]};
+      enabled = store.load();
+      unreadable = !enabled && baseline.some(v => v !== null);
+      issue = unreadable ? 'unreadable' : '';
+    } catch { enabled = false; issue = 'unavailable'; }
+    finally { disk = null; }
+    return enabled;
+  }
+  function commit(action) {
+    issue = '';
+    let merged = false;
+    try {
+      disk = access();
+      expected = snapshot(disk);
+      if (action !== 'forget') candidate = encode();
+      if (expected.some((value,i) => value !== baseline[i])) {
+        const eligible = action === 'save' && merge && baseline[0] !== null &&
+          expected[0] !== null && expected.slice(1).every((v,i) => v === baseline[i+1]);
+        if (eligible) {
+          try {
+            candidate = merge(JSON.parse(baseline[0]),candidate,JSON.parse(expected[0]));
+            merged = candidate != null && candidate !== false;
+          } catch { merged = false; }
+        }
+        if (!merged) { rejectChange(expected); return false; }
+      }
+      if (!store[action]()) {
+        if (!issue) issue = action === 'forget' ? 'removeFailed' : 'failed';
+        return false;
+      }
+      baseline = expected;
+      unreadable = false;
+      if (merged) adopt?.(candidate);
+      return true;
+    } catch {
+      issue = action === 'forget' ? 'removeFailed' : 'failed';
+      return false;
+    } finally { disk = candidate = expected = null; }
+  }
+  function enqueue(action) {
+    if (issue === 'conflict' || (action === 'save' && !enabled)) return false;
+    // A pending turn needs the latest state. A later opt-out supersedes it,
+    // withdrawing consent immediately, before the lock becomes available.
+    enabled = action !== 'forget';
+    if (queued) {
+      if (action !== 'save') queued = action;
+      return completion;
+    }
+    queued = action;
+    let timer, waiting = false;
+    const run = () => {
+      const operation = queued;
+      queued = '';
+      if (timer !== undefined) clearTimeout(timer);
+      const ok = commit(operation);
+      enabled = ok && operation !== 'forget';
+      if (waiting) onWait(false);
+      onChange?.(ok,operation);
+      return ok;
+    };
+    completion = withStorageLock(key,run);
+    if (queued && onWait) {
+      timer = setTimeout(() => { waiting = true; onWait(true); },500);
+    }
+    return completion;
+  }
+  return {load:resume, save:()=>enqueue('save'), enable:()=>enqueue('enable'),
+    forget:()=>enqueue('forget'), idle:()=>Promise.resolve(completion),
+    get pending() { return !!queued; }, get enabled() { return enabled; },
+    get unreadable() { return unreadable; }, get issue() { return issue; },
+    get error() {
+      if (!issue) return '';
+      if (issue === 'conflict' || issue === 'elsewhere') return messages[issue];
+      return store.error || messages[issue];
+    }
+  };
+}
+
 // shared/replay.js
 // Codes are opaque. Parsing, validation, pausing and resuming belong to each game.
 const replayAddress = (() => {
@@ -176,10 +338,151 @@ function downloadEdition(filename, payload, parts, game) {
   downloadFile(filename, html, 'text/html;charset=utf-8');
 }
 
-// Game-specific code
-return {createSaveStore,copyText,downloadFile,replayAddress}
+// shared/display.js
+// Embedded by the builder. Each game defines its own board geometry in
+// desktop.css. No game styles, keyboard shortcuts or save state enter the panel.
+function installGameDisplay(game, css) {
+  if (typeof document === 'undefined' || !document.defaultView?.matchMedia) return;
+  const root = document.documentElement;
+  const desktop = matchMedia('(min-width:1050px) and (min-height:680px)');
+  const key = 'games.display.1';
+  const choices = {auto:'Automatic',compact:'Compact',large:'Large',extra:'Extra large'};
+  const factors = {auto:1,compact:.84,large:1.14,extra:1.3};
+  const recognized = value => Object.prototype.hasOwnProperty.call(choices,value);
+  let mode = 'auto', remembered = false, local = false, ui;
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+  const host = document.createElement('div');
+  host.id = 'game-display';
+  function apply() {
+    if (ui) host.hidden = !desktop.matches;
+    if (!desktop.matches) {
+      root.removeAttribute('data-desktop');
+      root.style.removeProperty('--ui');
+      if (ui) closePanel(false);
+      return;
+    }
+    // Keep a laptop usable and allow a taller monitor to grow in both axes.
+    const unit = Math.max(16,Math.min(innerWidth/77,innerHeight/48,26));
+    const size = Math.min(30,Math.max(14,unit*factors[mode]));
+    root.dataset.desktop = mode;
+    root.style.setProperty('--ui',size.toFixed(2)+'px');
+    if (ui) {
+      ui.querySelector('[value="'+mode+'"]').checked = true;
+      ui.querySelector('#keep').checked = remembered;
+    }
+  }
+  function readPreference() {
+    try {
+      const value = window.localStorage.getItem(key);
+      remembered = recognized(value);
+      mode = remembered ? value : 'auto';
+    } catch { remembered = false; }
+  }
+  function writePreference() {
+    try {
+      const disk = window.localStorage;
+      if (remembered) disk.setItem(key,mode);
+      else disk.removeItem(key);
+      if (disk.getItem(key) !== (remembered ? mode : null)) throw Error();
+      ui.querySelector('output').textContent = '';
+      local = !remembered;
+    } catch {
+      ui.querySelector('output').textContent = 'This browser could not update the saved size. Your selection still works here.';
+      remembered = false;
+      local = true;
+    }
+  }
+  function refresh() {
+    apply();
+    // Existing board, pointer and canvas calculations listen for window resize.
+    window.dispatchEvent(new Event('resize'));
+  }
+  function closePanel(restore) {
+    ui.querySelector('fieldset').hidden = true;
+    ui.querySelector('button').setAttribute('aria-expanded','false');
+    if (restore) ui.querySelector('button').focus({preventScroll:true});
+  }
+  function mount() {
+    if (ui || !document.body) return;
+    ui = host.attachShadow({mode:'open'});
+    ui.innerHTML = `<style>
+      :host{all:initial;position:fixed;top:10px;right:7px;z-index:1001;color:#14363a;font:15px/1.4 system-ui,sans-serif;color-scheme:light}
+      :host([hidden]),[hidden]{display:none!important}
+      *{box-sizing:border-box}
+      button{display:block;width:42px;height:36px;border:1px solid #76928b90;border-radius:10px;color:#183a3b;background:#fffef7;box-shadow:0 2px 8px #071e2615;cursor:pointer;font:600 20px/1 Georgia,serif}
+      button span{font-size:14px}button:hover,button[aria-expanded=true]{background:#d7eee5}
+      :focus-visible{outline:3px solid #c46521;outline-offset:2px}
+      fieldset{position:absolute;right:0;top:44px;margin:0;padding:13px;background:#fffef9;border:1px solid #91a9a2;border-radius:13px;width:237px;box-shadow:0 12px 40px #031a2633}
+      legend{float:left;padding:0 5px 7px;font-weight:700;font-size:17px}
+      label{clear:both;display:flex;align-items:center;gap:10px;min-height:38px;border-radius:7px;padding:4px 6px;cursor:pointer}
+      label:hover{background:#eef1ec}label:has(input[type=radio]:checked){color:#095346;background:#d7eee5;font-weight:600}
+      input{accent-color:#086655;width:17px;height:17px;flex:none;margin:0}
+      .remember{border-top:1px solid #c5d3cc;border-radius:0;margin-top:9px;padding-top:11px;font-size:14px}
+      output{display:block;color:#983217;line-height:1.35;font-size:14px}
+    </style>
+    <button type="button" title="Display size" aria-label="Display size" aria-controls="sizes" aria-expanded="false">A<span>a</span></button>
+    <fieldset id="sizes" hidden><legend>Display size</legend>
+      ${Object.entries(choices).map(([value,name])=>'<label><input type="radio" name="size" value="'+value+'">'+name+'</label>').join('')}
+      <label class="remember"><input id="keep" type="checkbox">${location.protocol==='file:'?'Remember in this browser':'Remember across games'}</label>
+      <output role="status"></output>
+    </fieldset>`;
+    const button = ui.querySelector('button'), panel = ui.querySelector('fieldset');
+    button.onclick = () => {
+      if (!panel.hidden) return closePanel(true);
+      button.setAttribute('aria-expanded','true');
+      panel.hidden = false;
+      ui.querySelector('input:checked').focus({preventScroll:true});
+    };
+    ui.addEventListener('change',e => {
+      const input = e.target;
+      if (input.id === 'keep') remembered = input.checked;
+      else { mode = input.value; local = true; }
+      if (remembered || input.id === 'keep') writePreference();
+      refresh();
+    });
+    ui.addEventListener('keydown',e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {e.preventDefault();closePanel(true);}
+    });
+    for (const event of ['keyup','click','pointerdown','pointerup']) ui.addEventListener(event,e=>e.stopPropagation());
+    document.addEventListener('pointerdown',e => {
+      if (!panel.hidden && e.target !== host) closePanel(false);
+    },true);
+    host.addEventListener('focusout',e => {
+      if (!panel.hidden && e.relatedTarget !== host && !ui.contains(e.relatedTarget)) closePanel(false);
+    });
+    document.body.appendChild(host);
+    apply();
+  }
+  if (desktop.matches) readPreference();
+  apply();
+  function resize() {
+    if (desktop.matches && (!ui || host.hidden)) {
+      if (!local) readPreference();
+      mount();
+    }
+    apply();
+  }
+  window.addEventListener('resize',resize);
+  window.addEventListener('storage',event => {
+    if (desktop.matches && (event.key === key || event.key === null) && !local) {
+      readPreference(); refresh();
+    }
+  });
+  // Games which supply the base stylesheet in JS must append it first.
+  queueMicrotask(() => {
+    document.head.appendChild(style);
+    if (desktop.matches) mount();
+  });
 }
-const {createSaveStore,copyText,downloadFile,replayAddress}=services(window.location||{});
+
+// Game-specific code
+installGameDisplay('unknot', "/* The board keeps its square viewBox while the instructions take the\nhtml[data-desktop]    remaining column. The separate enlarged diagram still fills the window. */\nhtml[data-desktop]{--knot:min(var(--ui),calc(min(1.48dvh,1vw) + .34 * var(--ui)),2.44dvh)}\nhtml[data-desktop] #page{width:min(100% - 112px,calc(var(--knot) * 63),calc(91dvh + 20 * var(--knot)));padding-block:2dvh;font-size:var(--knot)}\nhtml[data-desktop] #page header{padding-bottom:min(2dvh,var(--knot))}\nhtml[data-desktop] #page h1{font-size:calc(var(--knot) * 2.65)}\nhtml[data-desktop] #page .brand svg{width:calc(var(--knot) * 2.9)}\nhtml[data-desktop] #page nav button{font-size:var(--knot);padding-inline:calc(var(--knot) * .85);min-height:calc(var(--knot) * 2.7)}\nhtml[data-desktop] #page nav button svg{width:calc(var(--knot) * 1.3);height:calc(var(--knot) * 1.3)}\nhtml[data-desktop] #page main{--gap:min(calc(var(--knot) * 4.1),4vw);margin-top:min(3.2dvh,calc(var(--knot) * 1.65));row-gap:min(2.15dvh,calc(var(--knot) * 1.1))}\nhtml[data-desktop] #title{font-size:calc(var(--knot) * 2.42)}\nhtml[data-desktop] #progress{font-size:calc(var(--knot) * .79);margin-bottom:calc(var(--knot) * .62)}\nhtml[data-desktop] #stats{font-size:calc(var(--knot) * .9)}\nhtml[data-desktop] #stats b{font-size:calc(var(--knot) * 2.12)}\nhtml[data-desktop] body:not(.wide) #message{font-size:calc(var(--knot) * 1.08)}\nhtml[data-desktop] body:not(.wide) #message strong{font-size:calc(var(--knot) * 1.13)}\nhtml[data-desktop] #page .tools button{font-size:calc(var(--knot) * .87);min-height:calc(var(--knot) * 4.1)}\nhtml[data-desktop] #page .tools svg{width:calc(var(--knot) * 1.44);height:calc(var(--knot) * 1.44)}\nhtml[data-desktop] #page .key{padding-top:calc(var(--knot) * .95)}\nhtml[data-desktop] #page .caption{font-size:calc(var(--knot) * .76)}\nhtml[data-desktop] #figures button{font-size:calc(var(--knot) * .9)}\nhtml[data-desktop] #figures svg{width:min(100%,calc(var(--knot) * 5.3))}\nhtml[data-desktop] body:not(.wide) :is(.study button,#next,#moreHere,.solutionBar button,#viewTag,#insight){font-size:calc(var(--knot) * .88)}\nhtml[data-desktop] body:not(.wide) #next{font-size:var(--knot);min-height:calc(var(--knot) * 2.9)}\n\n/* Keep secondary reading surfaces independent of the diagram's size. */\nhtml[data-desktop] :is(#guide,#lesson,#picker,#collection,#practiceBox,#reader){width:min(86vw,calc(var(--knot) * 35));font-size:var(--knot);padding:calc(var(--knot) * 1.45)}\nhtml[data-desktop] :is(#guide,#lesson,#picker,#collection,#practiceBox,#reader) .row h2{font-size:calc(var(--knot) * 1.94)}\nhtml[data-desktop] :is(#guide details,#lesson details,#lesson p,.rule,.save,#shortcuts table){font-size:calc(var(--knot) * .96)}\nhtml[data-desktop] :is(#picker .tabs button,#list button,#saveText,#shortcuts thead,#list button small,#lesson .note,.note){font-size:calc(var(--knot) * .86)}\nhtml[data-desktop] #list button>.thumb{width:calc(var(--knot) * 4.8);height:calc(var(--knot) * 4.2)}\nhtml[data-desktop] body.wide #game-display{display:none}\n");
+return {createSaveStore,withStorageLock,storageMatches,copyText,downloadFile,replayAddress}
+}
+const {createSaveStore,withStorageLock,storageMatches,copyText,downloadFile,replayAddress}=services(window.location||{});
 function pageText(key){return document.getElementById('unknot-'+key).textContent}
 const pageData=key=>JSON.parse(pageText(key));
 function manuscript(text){
@@ -4041,16 +4344,20 @@ const storage=(()=>{
  const changed=story['error-conflict'];
  const removed='Your Unknot save was removed elsewhere. This tab will no longer save to the browser.';
  let watched=null,pending=null,resumed=null,loading=false,unreadable=false,warning='';
- function snapshot(disk){
+ let copies=new Map();
+ const allCopies=disk=>new Map(keys.map(key=>[key,disk.getItem(key)]));
+ function snapshot(all){
   for(const key of keys){
-   const raw=disk.getItem(key);
+   const raw=all.get(key);
    if(raw!==null)return {key,raw}
   }
   return null
  }
  const same=(a,b)=>a?.key===b?.key&&a?.raw===b?.raw;
  function matches(disk){
-  if(same(snapshot(disk),watched))return true;
+  // Check earlier editions too before deleting them. A successful migration
+  // keeps the previous copy in place until the player opts out.
+  if(keys.every(key=>storageMatches(disk,key,copies.get(key)??null)))return true;
   warning=watched&&disk.getItem(watched.key)===null?removed:changed;
   return false
  }
@@ -4058,7 +4365,7 @@ const storage=(()=>{
   const disk=window.localStorage;
   return {
    getItem(key){
-    const raw=disk.getItem(key);
+    const raw=loading?copies.get(key):disk.getItem(key);
     if(loading&&raw!==null)watched={key,raw};
     return raw
    },
@@ -4067,13 +4374,19 @@ const storage=(()=>{
     pending={key,raw};
     if(!same(watched,pending))disk.setItem(key,raw)
    },
-   removeItem(key){disk.removeItem(key)}
+   removeItem(key){
+    if(!storageMatches(disk,key,copies.get(key)??null)){warning=changed;throw Error('Save changed')}
+    disk.removeItem(key);
+    if(disk.getItem(key)===null)copies.set(key,null)
+   }
   }
  }
  const store=createSaveStore({key:storeName,previous,encode:storeData,decode:restoreData,access});
  function load(){
   watched=pending=resumed=null;warning='';loading=true;
   try{
+   try{copies=allCopies(window.localStorage)}
+   catch{warning=unavailable;return false}
    const ok=store.load();
    unreadable=!!watched&&!ok;
    // A read error before we saw a save means storage itself was inaccessible.
@@ -4098,28 +4411,35 @@ const storage=(()=>{
   }
   pending=resumed=null;
   const ok=enable?store.enable():store.save();
-  if(ok){watched=pending;unreadable=false}
+  if(ok){watched=pending;copies.set(watched.key,watched.raw);unreadable=false}
   pending=null;return ok
  }
- function enable(){
-  let current;
-  try{current=snapshot(window.localStorage)}
+ function prepareEnable(){
+  let current,observed;
+  try{observed=allCopies(window.localStorage);current=snapshot(observed)}
   catch{warning=unavailable;return false}
   if(current&&(unreadable||!same(current,watched))){
    if(!unreadable)warning=changed;
    if(!window.confirm('Replace the Unknot save in this browser with the progress in this tab? This will overwrite the existing copy.'))return false
   }
-  watched=current;warning='';
-  return write(true)
+  // Confirm outside the lock, then recheck exactly the copies just reviewed.
+  return ()=>{
+   copies=observed;watched=current;warning='';
+   return write(true)
+  }
  }
  function forget(){
-  warning='';watched=pending=resumed=null;unreadable=false;
+  try{if(!matches(window.localStorage))return false}
+  catch{warning=unavailable;return false}
+  warning='';pending=resumed=null;unreadable=false;
   const ok=store.forget();
-  if(!ok)warning=story['error-removal'];
+  watched=snapshot(copies);
+  if(!ok&&!warning)warning=story['error-removal'];
   return ok
  }
- return {load,enable,save:()=>check()&&write(false),forget,check,
-  get enabled(){return store.enabled&&!warning},get error(){return warning||store.error}}
+ return {load,prepareEnable,save:()=>check()&&write(false),forget,check,
+  get enabled(){return store.enabled&&!warning},get error(){return warning||store.error},
+  get retry(){return warning===story['error-removal']}}
 })();
 let removingFailed=false;
 function describeSave(){
@@ -4141,21 +4461,36 @@ function describeSave(){
   addSolutionDownload('fileStorage','fileDownload')
  }
 }
+let savingQueued=false,saveChoice=0,checkpointResult;
 function persist(){
- if(!save)return;
- save=storage.save();
- if(!save)describeSave()
+ if(!save)return false;
+ if(savingQueued)return checkpointResult;
+ savingQueued=true;
+ checkpointResult=withStorageLock(storeName,()=>{
+  savingQueued=false;
+  if(!save)return false;
+  save=storage.save();
+  if(!save)describeSave();
+  return save
+ });
+ return checkpointResult
 }
 function restore(){save=storage.load();describeSave()}
 function setSave(on){
  if(minimumIssue){describeSave();return false}
- if(on){
-  removingFailed=false;save=storage.enable()
- }else{
-  save=false;
-  removingFailed=!storage.forget();
- }
- describeSave();winControls();return save
+ const choice=++saveChoice;
+ save=false;
+ const enable=on&&storage.prepareEnable();
+ if(on&&!enable){describeSave();winControls();return false}
+ return withStorageLock(storeName,()=>{
+  if(choice!==saveChoice||on&&minimumIssue)return false;
+  if(on){
+   removingFailed=false;save=enable()
+  }else{
+   storage.forget();removingFailed=storage.retry
+  }
+  describeSave();winControls();return save
+ })
 }
 function diskBindings(){
  $('fileRemember').onchange=ev=>setSave(ev.target.checked);
@@ -4342,15 +4677,17 @@ function pointList(){
   list.append(row)
  }
 }
-function addPoint(){
+async function addPoint(){
  const input=$('checkpointName'),name=input.value.trim();
  if(!validName(name)){fileNote('Give this position a short name on one line.',true);input.focus();return}
  try{
   const p=insertPoint(checkpoints,snapshotPoint(currentId(),run(),name));
   if(!p)return fileNote('That position is already saved under this name.');
   $('checkpointCount').textContent=checkpoints.length;
-  input.value='';persist();
-  fileNote('Kept “'+p.name+'”'+(save?' in this browser.':minimumIssue?' in this tab only.':' in this tab. Save progress before closing.'))
+  input.value='';
+  const ticket=fileTicket,stored=await persist();
+  if(ticket!==fileTicket)return;
+  fileNote('Kept “'+p.name+'”'+(stored?' in this browser.':minimumIssue?' in this tab only.':' in this tab. Save progress before closing.'))
  }catch{fileNote('The checkpoint list is full. Save a backup before removing any positions.',true)}
 }
 function pointAction(e){

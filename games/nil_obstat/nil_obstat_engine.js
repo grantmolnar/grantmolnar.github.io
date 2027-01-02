@@ -88,7 +88,310 @@ function createSaveStore({key, previous = [], encode, decode, access = () => win
   return {load, enable, save, forget, get enabled() { return enabled; }, get error() { return error; }};
 }
 
+// Compare raw bytes. A missing key and an empty or malformed file are distinct.
+function storageMatches(disk, key, expected) {
+  return disk.getItem(key) === expected;
+}
+
+// Hold one named lock across the read, decision, write and verification. The
+// identity is a save key, or a common family name for a multi-key operation.
+// Local viewers without Web Locks still perform the caller's stale-value check.
+function withStorageLock(key, action) {
+  let started = false, task;
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return actionOnce();
+    task = locks.request(key, actionOnce);
+  } catch (error) {
+    if (started) throw error;
+    return actionOnce();
+  }
+  function actionOnce() {
+    started = true;
+    return action();
+  }
+  // Never replay an action that threw after it acquired the lock.
+  const result = task.catch(error => {
+    if (started) throw error;
+    return actionOnce();
+  });
+  if (typeof window === 'undefined' || !window.removeEventListener) return result;
+  // The browser may ignore this hint. Never bypass a held lock on exit.
+  const warn = event => { event.preventDefault(); event.returnValue = true; };
+  window.addEventListener('beforeunload', warn);
+  return result.finally(() => window.removeEventListener('beforeunload', warn));
+}
+
+// A guarded store remembers the exact bytes this tab saw. Explicit enable,
+// replacement and deletion apply only to that version. For automatic writes a
+// game can merge three validated snapshots. Declining a merge is always safe.
+// The active game is updated only after the underlying store verifies a write.
+function createGuardedStore({key, previous = [], encode, decode, merge, adopt,
+    access = () => window.localStorage, onChange, onWait}) {
+  const keys = [key, ...previous];
+  const snapshot = disk => keys.map(k => disk.getItem(k));
+  const changed = (disk, bytes) => keys.some((k,i) => !storageMatches(disk,k,bytes[i]));
+  const messages = {
+    conflict: 'Another tab changed your save. Saving is off here. Reload to use the saved copy.',
+    elsewhere: 'The save was removed elsewhere. This tab is now session only.',
+    unavailable: 'Browser storage is unavailable. You can keep playing in this tab.',
+    failed: 'Saving failed. You can keep playing in this tab.',
+    removeFailed: 'Could not remove the saved game. Saving is off in this tab.'
+  };
+  let baseline = keys.map(() => null), issue = '', unreadable = false;
+  let enabled = false, queued = '', completion, expected, disk, candidate;
+  function rejectChange(now) {
+    issue = now.every(v => v === null) ? 'elsewhere' : 'conflict';
+    if (issue === 'elsewhere') baseline = now;
+    unreadable = false;
+  }
+  // Recheck immediately before the mutation as well. This also guards against
+  // other writers that don't take our lock, such as an earlier game edition.
+  function check() {
+    if (changed(disk,expected)) {
+      rejectChange(snapshot(disk));
+      throw Error('Save changed during the operation');
+    }
+  }
+  const guarded = {
+    getItem(k) { return disk.getItem(k); },
+    setItem(k,value) { check(); disk.setItem(k,value); expected[0] = value; },
+    removeItem(k) {
+      check();
+      disk.removeItem(k);
+      if (disk.getItem(k) === null) {
+        // Only advance the keys we actually removed. A partial removal must
+        // remain retryable without adopting another tab's edits.
+        baseline[keys.indexOf(k)] = expected[keys.indexOf(k)] = null;
+      }
+    }
+  };
+  const store = createSaveStore({key, previous, access:() => guarded, decode, encode:() => candidate});
+  function resume() {
+    try {
+      disk = access();
+      baseline = snapshot(disk);
+      // Decode only what we actually observed, even if another tab writes now.
+      disk = {getItem:k => baseline[keys.indexOf(k)]};
+      enabled = store.load();
+      unreadable = !enabled && baseline.some(v => v !== null);
+      issue = unreadable ? 'unreadable' : '';
+    } catch { enabled = false; issue = 'unavailable'; }
+    finally { disk = null; }
+    return enabled;
+  }
+  function commit(action) {
+    issue = '';
+    let merged = false;
+    try {
+      disk = access();
+      expected = snapshot(disk);
+      if (action !== 'forget') candidate = encode();
+      if (expected.some((value,i) => value !== baseline[i])) {
+        const eligible = action === 'save' && merge && baseline[0] !== null &&
+          expected[0] !== null && expected.slice(1).every((v,i) => v === baseline[i+1]);
+        if (eligible) {
+          try {
+            candidate = merge(JSON.parse(baseline[0]),candidate,JSON.parse(expected[0]));
+            merged = candidate != null && candidate !== false;
+          } catch { merged = false; }
+        }
+        if (!merged) { rejectChange(expected); return false; }
+      }
+      if (!store[action]()) {
+        if (!issue) issue = action === 'forget' ? 'removeFailed' : 'failed';
+        return false;
+      }
+      baseline = expected;
+      unreadable = false;
+      if (merged) adopt?.(candidate);
+      return true;
+    } catch {
+      issue = action === 'forget' ? 'removeFailed' : 'failed';
+      return false;
+    } finally { disk = candidate = expected = null; }
+  }
+  function enqueue(action) {
+    if (issue === 'conflict' || (action === 'save' && !enabled)) return false;
+    // A pending turn needs the latest state. A later opt-out supersedes it,
+    // withdrawing consent immediately, before the lock becomes available.
+    enabled = action !== 'forget';
+    if (queued) {
+      if (action !== 'save') queued = action;
+      return completion;
+    }
+    queued = action;
+    let timer, waiting = false;
+    const run = () => {
+      const operation = queued;
+      queued = '';
+      if (timer !== undefined) clearTimeout(timer);
+      const ok = commit(operation);
+      enabled = ok && operation !== 'forget';
+      if (waiting) onWait(false);
+      onChange?.(ok,operation);
+      return ok;
+    };
+    completion = withStorageLock(key,run);
+    if (queued && onWait) {
+      timer = setTimeout(() => { waiting = true; onWait(true); },500);
+    }
+    return completion;
+  }
+  return {load:resume, save:()=>enqueue('save'), enable:()=>enqueue('enable'),
+    forget:()=>enqueue('forget'), idle:()=>Promise.resolve(completion),
+    get pending() { return !!queued; }, get enabled() { return enabled; },
+    get unreadable() { return unreadable; }, get issue() { return issue; },
+    get error() {
+      if (!issue) return '';
+      if (issue === 'conflict' || issue === 'elsewhere') return messages[issue];
+      return store.error || messages[issue];
+    }
+  };
+}
+
+// shared/display.js
+// Embedded by the builder. Each game defines its own board geometry in
+// desktop.css. No game styles, keyboard shortcuts or save state enter the panel.
+function installGameDisplay(game, css) {
+  if (typeof document === 'undefined' || !document.defaultView?.matchMedia) return;
+  const root = document.documentElement;
+  const desktop = matchMedia('(min-width:1050px) and (min-height:680px)');
+  const key = 'games.display.1';
+  const choices = {auto:'Automatic',compact:'Compact',large:'Large',extra:'Extra large'};
+  const factors = {auto:1,compact:.84,large:1.14,extra:1.3};
+  const recognized = value => Object.prototype.hasOwnProperty.call(choices,value);
+  let mode = 'auto', remembered = false, local = false, ui;
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+  const host = document.createElement('div');
+  host.id = 'game-display';
+  function apply() {
+    if (ui) host.hidden = !desktop.matches;
+    if (!desktop.matches) {
+      root.removeAttribute('data-desktop');
+      root.style.removeProperty('--ui');
+      if (ui) closePanel(false);
+      return;
+    }
+    // Keep a laptop usable and allow a taller monitor to grow in both axes.
+    const unit = Math.max(16,Math.min(innerWidth/77,innerHeight/48,26));
+    const size = Math.min(30,Math.max(14,unit*factors[mode]));
+    root.dataset.desktop = mode;
+    root.style.setProperty('--ui',size.toFixed(2)+'px');
+    if (ui) {
+      ui.querySelector('[value="'+mode+'"]').checked = true;
+      ui.querySelector('#keep').checked = remembered;
+    }
+  }
+  function readPreference() {
+    try {
+      const value = window.localStorage.getItem(key);
+      remembered = recognized(value);
+      mode = remembered ? value : 'auto';
+    } catch { remembered = false; }
+  }
+  function writePreference() {
+    try {
+      const disk = window.localStorage;
+      if (remembered) disk.setItem(key,mode);
+      else disk.removeItem(key);
+      if (disk.getItem(key) !== (remembered ? mode : null)) throw Error();
+      ui.querySelector('output').textContent = '';
+      local = !remembered;
+    } catch {
+      ui.querySelector('output').textContent = 'This browser could not update the saved size. Your selection still works here.';
+      remembered = false;
+      local = true;
+    }
+  }
+  function refresh() {
+    apply();
+    // Existing board, pointer and canvas calculations listen for window resize.
+    window.dispatchEvent(new Event('resize'));
+  }
+  function closePanel(restore) {
+    ui.querySelector('fieldset').hidden = true;
+    ui.querySelector('button').setAttribute('aria-expanded','false');
+    if (restore) ui.querySelector('button').focus({preventScroll:true});
+  }
+  function mount() {
+    if (ui || !document.body) return;
+    ui = host.attachShadow({mode:'open'});
+    ui.innerHTML = `<style>
+      :host{all:initial;position:fixed;top:10px;right:7px;z-index:1001;color:#14363a;font:15px/1.4 system-ui,sans-serif;color-scheme:light}
+      :host([hidden]),[hidden]{display:none!important}
+      *{box-sizing:border-box}
+      button{display:block;width:42px;height:36px;border:1px solid #76928b90;border-radius:10px;color:#183a3b;background:#fffef7;box-shadow:0 2px 8px #071e2615;cursor:pointer;font:600 20px/1 Georgia,serif}
+      button span{font-size:14px}button:hover,button[aria-expanded=true]{background:#d7eee5}
+      :focus-visible{outline:3px solid #c46521;outline-offset:2px}
+      fieldset{position:absolute;right:0;top:44px;margin:0;padding:13px;background:#fffef9;border:1px solid #91a9a2;border-radius:13px;width:237px;box-shadow:0 12px 40px #031a2633}
+      legend{float:left;padding:0 5px 7px;font-weight:700;font-size:17px}
+      label{clear:both;display:flex;align-items:center;gap:10px;min-height:38px;border-radius:7px;padding:4px 6px;cursor:pointer}
+      label:hover{background:#eef1ec}label:has(input[type=radio]:checked){color:#095346;background:#d7eee5;font-weight:600}
+      input{accent-color:#086655;width:17px;height:17px;flex:none;margin:0}
+      .remember{border-top:1px solid #c5d3cc;border-radius:0;margin-top:9px;padding-top:11px;font-size:14px}
+      output{display:block;color:#983217;line-height:1.35;font-size:14px}
+    </style>
+    <button type="button" title="Display size" aria-label="Display size" aria-controls="sizes" aria-expanded="false">A<span>a</span></button>
+    <fieldset id="sizes" hidden><legend>Display size</legend>
+      ${Object.entries(choices).map(([value,name])=>'<label><input type="radio" name="size" value="'+value+'">'+name+'</label>').join('')}
+      <label class="remember"><input id="keep" type="checkbox">${location.protocol==='file:'?'Remember in this browser':'Remember across games'}</label>
+      <output role="status"></output>
+    </fieldset>`;
+    const button = ui.querySelector('button'), panel = ui.querySelector('fieldset');
+    button.onclick = () => {
+      if (!panel.hidden) return closePanel(true);
+      button.setAttribute('aria-expanded','true');
+      panel.hidden = false;
+      ui.querySelector('input:checked').focus({preventScroll:true});
+    };
+    ui.addEventListener('change',e => {
+      const input = e.target;
+      if (input.id === 'keep') remembered = input.checked;
+      else { mode = input.value; local = true; }
+      if (remembered || input.id === 'keep') writePreference();
+      refresh();
+    });
+    ui.addEventListener('keydown',e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {e.preventDefault();closePanel(true);}
+    });
+    for (const event of ['keyup','click','pointerdown','pointerup']) ui.addEventListener(event,e=>e.stopPropagation());
+    document.addEventListener('pointerdown',e => {
+      if (!panel.hidden && e.target !== host) closePanel(false);
+    },true);
+    host.addEventListener('focusout',e => {
+      if (!panel.hidden && e.relatedTarget !== host && !ui.contains(e.relatedTarget)) closePanel(false);
+    });
+    document.body.appendChild(host);
+    apply();
+  }
+  if (desktop.matches) readPreference();
+  apply();
+  function resize() {
+    if (desktop.matches && (!ui || host.hidden)) {
+      if (!local) readPreference();
+      mount();
+    }
+    apply();
+  }
+  window.addEventListener('resize',resize);
+  window.addEventListener('storage',event => {
+    if (desktop.matches && (event.key === key || event.key === null) && !local) {
+      readPreference(); refresh();
+    }
+  });
+  // Games which supply the base stylesheet in JS must append it first.
+  queueMicrotask(() => {
+    document.head.appendChild(style);
+    if (desktop.matches) mount();
+  });
+}
+
 // Game-specific code
+installGameDisplay('nil_obstat', "/* Reserve inscription rows before sizing the canvas. The ferry and chambers\n   share the same field, controls and replay area. */\nhtml[data-desktop]{--unit:min(var(--ui),calc(min(1.48dvh,1vw) + .34 * var(--ui)),2.44dvh);--pad:min(7.85dvh,calc(var(--unit) * 3.8))}\nhtml[data-desktop] main{display:grid;grid-template-columns:minmax(0,1.91fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:calc(var(--unit) * 2.1);width:min(100% - 112px,calc(var(--unit) * 69),calc(116dvh + 14 * var(--unit)));padding:2.4dvh 0 1.7dvh;font-size:var(--unit)}\nhtml[data-desktop] main header{grid-area:1/1/2/3;height:calc(var(--unit) * 3.55);padding-bottom:calc(var(--unit) * .68);margin-bottom:2.5dvh}\nhtml[data-desktop] #brandName{font-size:calc(var(--unit) * 2.32)}\nhtml[data-desktop] .brand>svg{width:calc(var(--unit) * 1.94);height:calc(var(--unit) * 2.17)}\nhtml[data-desktop] nav :is(#switchMode,#levels,#help){font-size:calc(var(--unit) * .95);min-height:calc(var(--unit) * 2.65);padding-inline:calc(var(--unit) * .72)}\nhtml[data-desktop] nav :is(#switchMode,#levels,#help) svg{width:calc(var(--unit) * 1.25);height:calc(var(--unit) * 1.25)}\nhtml[data-desktop] .board{grid-area:2/1/4/2;align-self:start;--frieze:min(17dvh,12vw,calc(var(--unit) * 8.6));--fsize:calc(var(--unit) * 1.06);--axis:var(--unit);--lh:calc(var(--unit) * 1.36)}\nhtml[data-desktop] #stage{height:auto;aspect-ratio:1.53;max-height:calc(84dvh - var(--frieze) - var(--band))}\nhtml[data-desktop] .info{grid-area:2/2;min-height:calc(var(--unit) * 3);flex-wrap:wrap}\nhtml[data-desktop] .info h2{font-size:calc(var(--unit) * 1.4)}\nhtml[data-desktop] #number{font-size:calc(var(--unit) * 1.12)}\nhtml[data-desktop] .ferry #trail{font-size:calc(var(--unit) * .85)}\nhtml[data-desktop] .play{grid-area:3/2}\nhtml[data-desktop] #msg{font-size:calc(var(--unit) * 1.15);max-width:none;min-height:calc(var(--unit) * 5.5);text-align:left;justify-content:flex-start;padding-block:calc(var(--unit) * .75)}\nhtml[data-desktop] .controls{max-width:none;gap:calc(var(--unit) * .36)}\nhtml[data-desktop] .controls button.turn{font-size:calc(var(--unit) * .94)}\nhtml[data-desktop] .controls button svg{width:calc(var(--unit) * 1.8);height:calc(var(--unit) * 1.8)}\nhtml[data-desktop] .controls .turn svg{width:calc(var(--unit) * 2.15);height:calc(var(--unit) * 2.15)}\nhtml[data-desktop] .controls #pair svg{width:calc(var(--unit) * 1.39);height:calc(var(--unit) * 1.39)}\nhtml[data-desktop] :is(#degrees,#counter,.controls #pair){font-size:calc(var(--unit) * .81)}\nhtml[data-desktop] .tools{margin-top:calc(var(--unit) * 1.3);max-width:none}\nhtml[data-desktop] .tools :is(button,#sight){font-size:calc(var(--unit) * .89);min-height:calc(var(--unit) * 2.8);padding-inline:0}\nhtml[data-desktop] .tools :is(button,#sight) svg{width:calc(var(--unit) * 1.16);height:calc(var(--unit) * 1.16)}\nhtml[data-desktop] #victory :is(#score,#reflection,button),\nhtml[data-desktop] #review :is(#moveCaption,#closeReview){font-size:var(--unit)}\nhtml[data-desktop] #review{max-width:100%;width:100%}\nhtml[data-desktop] #scrub{gap:calc(.4 * var(--unit));margin:calc(.65 * var(--unit)) auto}\nhtml[data-desktop] #moveRange{flex:1;min-width:0}\nhtml[data-desktop] #stepReadout{font-size:calc(.82 * var(--unit));white-space:nowrap}\nhtml[data-desktop] #scrub button{font-size:calc(1.4 * var(--unit));width:calc(2.55 * var(--unit))}\nhtml[data-desktop] #review button{min-height:calc(2.5 * var(--unit))}\n\nhtml[data-desktop] :is(#chooser,#instructions){width:min(86vw,calc(var(--unit) * 32));font-size:var(--unit);padding:calc(var(--unit) * 1.2)}\nhtml[data-desktop] :is(#chooser,#instructions) h2{font-size:calc(var(--unit) * 1.7)}\nhtml[data-desktop] :is(#chooser p,#instructions p,#instructions summary,#instructions details p,#instructions .primary){font-size:calc(var(--unit) * .97)}\nhtml[data-desktop] #chooser #list button{font-size:calc(var(--unit) * 1.1);min-height:calc(var(--unit) * 3)}\nhtml[data-desktop] :is(#keys,#list .current,#list .check,#list button b){font-size:calc(var(--unit) * .86)}\n");
 // The same rules run in the game and in the optional crossing worker.
 // Keep the factory self-contained so a file:// page can use a Blob worker.
 function makeRules(){
@@ -2209,14 +2512,12 @@ function pressureDisk(p,top){
 // Cache one full-height copy of each lintel for a visual overlap test.
 const railProbes=new WeakMap();
 function underRail(b,z){
- const fixed=Number(!!review?.freeze);
- let variants=railProbes.get(b);
- if(!variants){variants=[];railProbes.set(b,variants)}
- if(!variants[fixed]){
-   const p=world.params;
-   variants[fixed]=room({...p,stones:[{...b,kind:'pier'}],plate:null},fixed)
+ let probe=railProbes.get(b);
+ if(!probe){
+   probe=room({...world.params,stones:[{...b,kind:'pier'}],plate:null});
+   railProbes.set(b,probe)
  }
- return variants[fixed].gap(z,null,0)<-1e-7
+ return probe.gap(z,null,0)<-1e-7
 }
 function archFront(x,y,f,z){
  for(const b of world.params.stones){
@@ -2248,16 +2549,14 @@ function silhouette(angle,bend,blocked,current=false){
 // The clasp path in the masonry frame. Each step lies on a parabola,
 // so even the replay uses the true intermediate point of each slide.
 function routeInk(){
- const r=review,path=log();
- const end=r.freeze?r.last:path.length-1;
+ const path=log(),steps=book[level].steps,end=path.length-1;
  ctx.save();
  for(let pass of [0,1]){
   ctx.beginPath();
   const [x,y]=world.pose(path[0]);ctx.moveTo(x,y);
   for(let k=1;k<=end;k++){
-    const c=r.commands[k],s=path[k-1];
-    const t=r.freeze&&r.hit&&k===r.last?r.hit.t:1;
-    const [u,v]=world.pose(s),[a,b]=world.pose(act(s,c,t/2)),[m,n]=world.pose(act(s,c,t));
+    const s=path[k-1];
+    const [u,v]=world.pose(s),[a,b]=world.pose(act(s,steps[k-1],.5)),[m,n]=world.pose(path[k]);
     ctx.quadraticCurveTo(2*a-(u+m)/2,2*b-(v+n)/2,m,n)
   }
   if(pass)ctx.setLineDash([.13,.12]);
@@ -2265,10 +2564,9 @@ function routeInk(){
  }
  ctx.setLineDash([]);
  for(let i=0;i<=end;i++){
-  if(r.hit&&r.freeze&&i===end)continue;
   const [u,v]=world.pose(path[i]);
   if(i>0&&(path[i-1][0]===path[i][0]&&path[i-1][1]===path[i][1]))continue;
-  circle(u,v,i?.085:.145,i<=r.pos?'#ffe5a8':'#143638','#f4cd86',.032);
+  circle(u,v,i?.085:.145,i<=review.pos?'#ffe5a8':'#143638','#f4cd86',.032);
  }
  ctx.restore()
 }
@@ -2685,7 +2983,7 @@ $('copyWords').onclick=async()=>{
  $('copyWords').textContent=ok?'Copied':'Select text to copy'
 };
 $('frieze').onclick=showDetail;
-$('repeat').onclick=runCoda;$('endingCompare').onclick=startReview;
+$('repeat').onclick=runCoda;$('endingReview').onclick=()=>startReview();
 $('playWatch').onclick=()=>enter(level,true);$('endMenu').onclick=menu;
 new ResizeObserver(fitLetters).observe($('inscription'));
 
@@ -2718,7 +3016,7 @@ function controls(){
  }
 }
 function stop(){cancelAnimationFrame(animation);animation=0;vis=state}
-function paint(){if(review)return compareFrame();if(state)redraw(vis||state,preview?.end||null,preview?.hit||null,wonGame?1:0)}
+function paint(){if(review)return redraw(log()[review.pos]);if(state)redraw(vis||state,preview?.end||null,preview?.hit||null,wonGame?1:0)}
 function transition(from,to,duration,render=null){
  cancelAnimationFrame(animation);const t0=performance.now();
  function draw(now){
@@ -2791,7 +3089,6 @@ function enter(i,reset=false){
  $('victory').inert=false;$('next').disabled=false;
  $('victory').hidden=true;$('review').hidden=true;$('manual').hidden=false;
  $('reflection').textContent='';
- $('insight').textContent='';$('insight').hidden=true;
  $('stage').setAttribute('aria-label',(ferry?'Charon’s ferry in ':'Echidna in ')+name+'. '+(ferry?promptText():prompts[i]));
  $('objective').innerHTML=objective(p);
  $('clue').textContent=ferry?tips[rec.k]:figures[i].clue;$('advice').open=false;
@@ -2805,7 +3102,7 @@ function enter(i,reset=false){
 const cursors=[{level:0,sight:false},{level:0,sight:false}];
 function switchMode(){
  abandon();
- cursors[+ferry]={level,sight,pending,guide,replay:review&&[review.pos,review.freeze]};
+ cursors[+ferry]={level,sight,pending,guide,replay:review?.pos};
  openJourney(!ferry)
 }
 function openJourney(toFerry){
@@ -2828,7 +3125,7 @@ function openJourney(toFerry){
  if(ferry&&typeof pendingDraw==='function'){
    const tick=pendingDraw;pendingDraw=true;setTimeout(tick,24)
  }
- if(saved.replay){startReview();seek(...saved.replay)}
+ if(saved.replay!=null)startReview(saved.replay);
  else if(!wonGame){
    pending=saved.pending??null;guide=saved.guide||'';controls();
    if(guide&&pending===null)hint();else context()
@@ -2836,75 +3133,33 @@ function openJourney(toFerry){
 }
 $('switchMode').onclick=switchMode;
 
-// Compare the exact accepted commands. Holding the tilt preserves the
-// path of the clasp. A fixed replay ends at the first point of contact.
-// A collision-free replay still has to meet the objective.
-function startReview(){
+// The review cursor never replaces the winning state or the player's log.
+function startReview(position=0){
  stop();
- const fixed=room(world.params,1),path=log(),commands=[''];
- let hit=null,last=path.length-1;
- for(let i=1;i<path.length;i++){
-   const z=path[i-1],target=path[i];
-   const c=[...alphabet].find(x=>id(act(z,x))===id(target));
-   commands.push(c);
-   if(!hit&&!fixed.allow(z,c)){
-     hit=collision(c,z,fixed);hit.pose=act(z,c,hit.t);hit.cmd=c;last=i
-   }
- }
- review={fixed,hit,last,pos:last,freeze:true,commands,closed:fixed.won(path.at(-1))};
- // Keep observations about the chamber separate from the move-by-move comparison.
- const observation=ferry?'':figures[level].comparison||'';
- $('insight').textContent=observation;$('insight').hidden=!observation;
+ review={pos:0};
  $('victory').hidden=true;$('review').hidden=false;
  if(world.params.r){
    stopCoda();scenePaint();engrave();
    $('stage').setAttribute('aria-label',prompts[level])
  }else if(ferry)scenePaint(world.params.plate&&world.pressure(state).open);
  else engrave(true);
- seek(last,true)
+ seek(position)
 }
-function seek(j,freeze=review.freeze){
- const r=review,last=freeze?r.last:log().length-1;
- r.pos=bound(j,0,last);r.freeze=freeze;
- $('real').setAttribute('aria-pressed',!freeze);$('fixed').setAttribute('aria-pressed',freeze);
- $('moveRange').max=last;$('moveRange').value=r.pos;$('stepReadout').textContent=r.pos+' / '+last;
- $('prevMove').disabled=!r.pos;$('nextMove').disabled=last===r.pos;
- const atHit=r.pos===r.last&&r.hit;
- const title=r.pos?'Move '+r.pos+' · '+describe(r.commands[r.pos])+'. ':'';
- let note='';
- if(atHit){
-   const subject=ferry?'The ferry':'Echidna';
-   if(r.hit.wall?.kind==='gate'){
-     const before=world.pressure(log()[r.pos-1]).open,after=world.pressure(log()[r.pos]).open;
-     note=title+(freeze?'Nothing holds the stone down. The bars catch '+(ferry?'the ferry.':'Echidna.'):
-       after?(before?'The stone stays down and the bars stay up.':'The stone goes down and the bars rise.'):
-       subject+(before?' clears the bars as they fall.':' clears the bars.'))
-   }else note=title+(freeze?r.hit.text:ferry?'The channel tilts and the ferry clears the stone.':'The room tilts and Echidna clears the stone.')
- }else if(!r.hit&&!r.closed){
-   const [lower,upper]=r.fixed.goalInfo(log().at(-1)).lit;
-   const left=lower?'the upper gap stays open':upper?'the lower gap stays open':'both gaps stay open';
-   note=freeze?'Every move is legal, but '+left+'.':'With the floor tilting, both gaps are closed at the end.'
- }else if(!r.hit)note='This route works in both views.';
- else if(!r.pos)note='Both views start here. With the tilt fixed, the first collision is on move '+r.last+'.';
- else if(r.pos>r.last)note=title+'The fixed replay stops at move '+r.last+'.';
- else note=title+'With the tilt fixed, the first collision is on move '+r.last+'.';
- $('difference').textContent=note;paint()
-}
-function compareFrame(){
- const r=review,live=world;
- const hit=r.freeze&&r.pos===r.last?r.hit:null;
- if(r.freeze)world=r.fixed;
- try{redraw(hit?hit.pose:log()[r.pos],null,r.freeze?hit:null)}
- finally{world=live}
+function seek(j){
+ const last=log().length-1;
+ const pos=review.pos=bound(j,0,last);
+ $('moveRange').max=last;$('moveRange').value=pos;$('stepReadout').textContent=pos+' / '+last;
+ $('prevMove').disabled=!pos;$('nextMove').disabled=pos===last;
+ $('moveCaption').textContent=pos?'Move '+pos+' · '+describe(book[level].steps[pos-1])+'.':'Starting position.';
+ paint()
 }
 function endReview(){
- review=null;$('review').hidden=true;$('insight').hidden=true;$('victory').hidden=false;
+ review=null;$('review').hidden=true;$('victory').hidden=false;
  if(ferry)scenePaint(world.params.plate&&world.pressure(state).open);
  else if(world.params.r)stillEnd();else engrave(true);
  paint()
 }
 $('moveRange').oninput=e=>seek(+e.target.value);
-$('fixed').onclick=()=>seek(review.pos,true);$('real').onclick=()=>seek(review.pos,false);
 $('prevMove').onclick=()=>seek(review.pos-1);$('nextMove').onclick=()=>seek(review.pos+1);
 $('closeReview').onclick=endReview;
 function collision(c,state,world){
@@ -3087,7 +3342,7 @@ function portrait(){
 }
 $('help').onclick=()=>{if(filmFrame)stillEnd();abandon();portrait();$('instructions').showModal();$('instructions').scrollTop=0};
 $('levels').onclick=menu;
-$('replay').onclick=startReview;
+$('replay').onclick=()=>startReview();
 $('restart').onclick=$('again').onclick=()=>enter(level,true);
 $('undo').onclick=back;$('hint').onclick=hint;
 $('next').onclick=()=>{
@@ -3224,9 +3479,8 @@ let starting=true,lastCopy=null,conflict='',savedElsewhere=false,eraseOnly=false
 function storageAccess(){
  const disk=window.localStorage;
  function unchanged(key){
-   const current=disk.getItem(key);
-   if(current===lastCopy&&!conflict)return;
-   changedElsewhere(current);
+   if(!conflict&&storageMatches(disk,key,lastCopy))return;
+   changedElsewhere(disk.getItem(key));
    throw Error('Save changed in another tab')
  }
  return {
@@ -3262,8 +3516,16 @@ function changedElsewhere(value){
 window.addEventListener('storage',e=>{
  if(e.key===saveKey||e.key===null&&lastCopy!==null)changedElsewhere(e.newValue)
 });
+// Pack the latest committed move when the lock arrives. Several commands
+// played together (including a victory) need just one checkpoint.
+let queued=false,changing=false;
 function saveProgress(){
- if(!starting&&!conflict&&progressStore.enabled&&!progressStore.save())savePanel()
+ if(starting||conflict||queued||changing||!progressStore.enabled)return;
+ queued=true;
+ return withStorageLock(saveKey,()=>{
+   queued=false;
+   if(!changing&&!conflict&&progressStore.enabled&&!progressStore.save())savePanel()
+ })
 }
 function savePanel(confirm=false){
  const problem=conflict||progressStore.error;
@@ -3282,18 +3544,25 @@ function savePanel(confirm=false){
  warning.textContent=problem?'Saving off · '+(ferry?'Crossings':'Chambers'):'';
  warning.title=problem
 }
-$('remember').onclick=()=>{
- if(savedElsewhere)return;
- conflict='';
- progressStore.enable();savePanel();
- if(progressStore.enabled)$('forget').focus({preventScroll:true})
-};
+function changeSaving(enable){
+ if(changing||savedElsewhere)return;
+ changing=true;
+ const expected=lastCopy;
+ return withStorageLock(saveKey,()=>{
+   changing=false;
+   if(savedElsewhere||lastCopy!==expected)return;
+   if(enable){
+     conflict='';
+     progressStore.enable()
+   }else eraseOnly=!progressStore.forget()&&lastCopy!==null;
+   savePanel();
+   if($('chooser').open)($('forget').hidden?$('remember'):$('forget')).focus({preventScroll:true})
+ })
+}
+$('remember').onclick=()=>changeSaving(true);
 $('forget').onclick=()=>{savePanel(true);$('cancelForget').focus({preventScroll:true})};
 $('cancelForget').onclick=()=>{savePanel();$('forget').focus({preventScroll:true})};
-$('confirmForget').onclick=()=>{
- eraseOnly=!progressStore.forget()&&lastCopy!==null;savePanel();
- ($('forget').hidden?$('remember'):$('forget')).focus({preventScroll:true})
-};
+$('confirmForget').onclick=()=>changeSaving(false);
 $('saveWarning').onclick=()=>{menu();$('saveStatus').scrollIntoView({block:'nearest'})};
 eraseOnly=!progressStore.load()&&lastCopy!==null;
 openJourney(ferry);

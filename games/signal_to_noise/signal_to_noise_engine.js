@@ -91,6 +91,168 @@ function createSaveStore({key, previous = [], encode, decode, access = () => win
   return {load, enable, save, forget, get enabled() { return enabled; }, get error() { return error; }};
 }
 
+// Compare raw bytes. A missing key and an empty or malformed file are distinct.
+function storageMatches(disk, key, expected) {
+  return disk.getItem(key) === expected;
+}
+
+// Hold one named lock across the read, decision, write and verification. The
+// identity is a save key, or a common family name for a multi-key operation.
+// Local viewers without Web Locks still perform the caller's stale-value check.
+function withStorageLock(key, action) {
+  let started = false, task;
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return actionOnce();
+    task = locks.request(key, actionOnce);
+  } catch (error) {
+    if (started) throw error;
+    return actionOnce();
+  }
+  function actionOnce() {
+    started = true;
+    return action();
+  }
+  // Never replay an action that threw after it acquired the lock.
+  const result = task.catch(error => {
+    if (started) throw error;
+    return actionOnce();
+  });
+  if (typeof window === 'undefined' || !window.removeEventListener) return result;
+  // The browser may ignore this hint. Never bypass a held lock on exit.
+  const warn = event => { event.preventDefault(); event.returnValue = true; };
+  window.addEventListener('beforeunload', warn);
+  return result.finally(() => window.removeEventListener('beforeunload', warn));
+}
+
+// A guarded store remembers the exact bytes this tab saw. Explicit enable,
+// replacement and deletion apply only to that version. For automatic writes a
+// game can merge three validated snapshots. Declining a merge is always safe.
+// The active game is updated only after the underlying store verifies a write.
+function createGuardedStore({key, previous = [], encode, decode, merge, adopt,
+    access = () => window.localStorage, onChange, onWait}) {
+  const keys = [key, ...previous];
+  const snapshot = disk => keys.map(k => disk.getItem(k));
+  const changed = (disk, bytes) => keys.some((k,i) => !storageMatches(disk,k,bytes[i]));
+  const messages = {
+    conflict: 'Another tab changed your save. Saving is off here. Reload to use the saved copy.',
+    elsewhere: 'The save was removed elsewhere. This tab is now session only.',
+    unavailable: 'Browser storage is unavailable. You can keep playing in this tab.',
+    failed: 'Saving failed. You can keep playing in this tab.',
+    removeFailed: 'Could not remove the saved game. Saving is off in this tab.'
+  };
+  let baseline = keys.map(() => null), issue = '', unreadable = false;
+  let enabled = false, queued = '', completion, expected, disk, candidate;
+  function rejectChange(now) {
+    issue = now.every(v => v === null) ? 'elsewhere' : 'conflict';
+    if (issue === 'elsewhere') baseline = now;
+    unreadable = false;
+  }
+  // Recheck immediately before the mutation as well. This also guards against
+  // other writers that don't take our lock, such as an earlier game edition.
+  function check() {
+    if (changed(disk,expected)) {
+      rejectChange(snapshot(disk));
+      throw Error('Save changed during the operation');
+    }
+  }
+  const guarded = {
+    getItem(k) { return disk.getItem(k); },
+    setItem(k,value) { check(); disk.setItem(k,value); expected[0] = value; },
+    removeItem(k) {
+      check();
+      disk.removeItem(k);
+      if (disk.getItem(k) === null) {
+        // Only advance the keys we actually removed. A partial removal must
+        // remain retryable without adopting another tab's edits.
+        baseline[keys.indexOf(k)] = expected[keys.indexOf(k)] = null;
+      }
+    }
+  };
+  const store = createSaveStore({key, previous, access:() => guarded, decode, encode:() => candidate});
+  function resume() {
+    try {
+      disk = access();
+      baseline = snapshot(disk);
+      // Decode only what we actually observed, even if another tab writes now.
+      disk = {getItem:k => baseline[keys.indexOf(k)]};
+      enabled = store.load();
+      unreadable = !enabled && baseline.some(v => v !== null);
+      issue = unreadable ? 'unreadable' : '';
+    } catch { enabled = false; issue = 'unavailable'; }
+    finally { disk = null; }
+    return enabled;
+  }
+  function commit(action) {
+    issue = '';
+    let merged = false;
+    try {
+      disk = access();
+      expected = snapshot(disk);
+      if (action !== 'forget') candidate = encode();
+      if (expected.some((value,i) => value !== baseline[i])) {
+        const eligible = action === 'save' && merge && baseline[0] !== null &&
+          expected[0] !== null && expected.slice(1).every((v,i) => v === baseline[i+1]);
+        if (eligible) {
+          try {
+            candidate = merge(JSON.parse(baseline[0]),candidate,JSON.parse(expected[0]));
+            merged = candidate != null && candidate !== false;
+          } catch { merged = false; }
+        }
+        if (!merged) { rejectChange(expected); return false; }
+      }
+      if (!store[action]()) {
+        if (!issue) issue = action === 'forget' ? 'removeFailed' : 'failed';
+        return false;
+      }
+      baseline = expected;
+      unreadable = false;
+      if (merged) adopt?.(candidate);
+      return true;
+    } catch {
+      issue = action === 'forget' ? 'removeFailed' : 'failed';
+      return false;
+    } finally { disk = candidate = expected = null; }
+  }
+  function enqueue(action) {
+    if (issue === 'conflict' || (action === 'save' && !enabled)) return false;
+    // A pending turn needs the latest state. A later opt-out supersedes it,
+    // withdrawing consent immediately, before the lock becomes available.
+    enabled = action !== 'forget';
+    if (queued) {
+      if (action !== 'save') queued = action;
+      return completion;
+    }
+    queued = action;
+    let timer, waiting = false;
+    const run = () => {
+      const operation = queued;
+      queued = '';
+      if (timer !== undefined) clearTimeout(timer);
+      const ok = commit(operation);
+      enabled = ok && operation !== 'forget';
+      if (waiting) onWait(false);
+      onChange?.(ok,operation);
+      return ok;
+    };
+    completion = withStorageLock(key,run);
+    if (queued && onWait) {
+      timer = setTimeout(() => { waiting = true; onWait(true); },500);
+    }
+    return completion;
+  }
+  return {load:resume, save:()=>enqueue('save'), enable:()=>enqueue('enable'),
+    forget:()=>enqueue('forget'), idle:()=>Promise.resolve(completion),
+    get pending() { return !!queued; }, get enabled() { return enabled; },
+    get unreadable() { return unreadable; }, get issue() { return issue; },
+    get error() {
+      if (!issue) return '';
+      if (issue === 'conflict' || issue === 'elsewhere') return messages[issue];
+      return store.error || messages[issue];
+    }
+  };
+}
+
 // shared/replay.js
 // Codes are opaque. Parsing, validation, pausing and resuming belong to each game.
 const replayAddress = (() => {
@@ -192,7 +354,148 @@ function shuffled(items, next) {
   return result;
 }
 
+// shared/display.js
+// Embedded by the builder. Each game defines its own board geometry in
+// desktop.css. No game styles, keyboard shortcuts or save state enter the panel.
+function installGameDisplay(game, css) {
+  if (typeof document === 'undefined' || !document.defaultView?.matchMedia) return;
+  const root = document.documentElement;
+  const desktop = matchMedia('(min-width:1050px) and (min-height:680px)');
+  const key = 'games.display.1';
+  const choices = {auto:'Automatic',compact:'Compact',large:'Large',extra:'Extra large'};
+  const factors = {auto:1,compact:.84,large:1.14,extra:1.3};
+  const recognized = value => Object.prototype.hasOwnProperty.call(choices,value);
+  let mode = 'auto', remembered = false, local = false, ui;
+  const style = document.createElement('style');
+  style.textContent = css;
+  document.head.appendChild(style);
+  const host = document.createElement('div');
+  host.id = 'game-display';
+  function apply() {
+    if (ui) host.hidden = !desktop.matches;
+    if (!desktop.matches) {
+      root.removeAttribute('data-desktop');
+      root.style.removeProperty('--ui');
+      if (ui) closePanel(false);
+      return;
+    }
+    // Keep a laptop usable and allow a taller monitor to grow in both axes.
+    const unit = Math.max(16,Math.min(innerWidth/77,innerHeight/48,26));
+    const size = Math.min(30,Math.max(14,unit*factors[mode]));
+    root.dataset.desktop = mode;
+    root.style.setProperty('--ui',size.toFixed(2)+'px');
+    if (ui) {
+      ui.querySelector('[value="'+mode+'"]').checked = true;
+      ui.querySelector('#keep').checked = remembered;
+    }
+  }
+  function readPreference() {
+    try {
+      const value = window.localStorage.getItem(key);
+      remembered = recognized(value);
+      mode = remembered ? value : 'auto';
+    } catch { remembered = false; }
+  }
+  function writePreference() {
+    try {
+      const disk = window.localStorage;
+      if (remembered) disk.setItem(key,mode);
+      else disk.removeItem(key);
+      if (disk.getItem(key) !== (remembered ? mode : null)) throw Error();
+      ui.querySelector('output').textContent = '';
+      local = !remembered;
+    } catch {
+      ui.querySelector('output').textContent = 'This browser could not update the saved size. Your selection still works here.';
+      remembered = false;
+      local = true;
+    }
+  }
+  function refresh() {
+    apply();
+    // Existing board, pointer and canvas calculations listen for window resize.
+    window.dispatchEvent(new Event('resize'));
+  }
+  function closePanel(restore) {
+    ui.querySelector('fieldset').hidden = true;
+    ui.querySelector('button').setAttribute('aria-expanded','false');
+    if (restore) ui.querySelector('button').focus({preventScroll:true});
+  }
+  function mount() {
+    if (ui || !document.body) return;
+    ui = host.attachShadow({mode:'open'});
+    ui.innerHTML = `<style>
+      :host{all:initial;position:fixed;top:10px;right:7px;z-index:1001;color:#14363a;font:15px/1.4 system-ui,sans-serif;color-scheme:light}
+      :host([hidden]),[hidden]{display:none!important}
+      *{box-sizing:border-box}
+      button{display:block;width:42px;height:36px;border:1px solid #76928b90;border-radius:10px;color:#183a3b;background:#fffef7;box-shadow:0 2px 8px #071e2615;cursor:pointer;font:600 20px/1 Georgia,serif}
+      button span{font-size:14px}button:hover,button[aria-expanded=true]{background:#d7eee5}
+      :focus-visible{outline:3px solid #c46521;outline-offset:2px}
+      fieldset{position:absolute;right:0;top:44px;margin:0;padding:13px;background:#fffef9;border:1px solid #91a9a2;border-radius:13px;width:237px;box-shadow:0 12px 40px #031a2633}
+      legend{float:left;padding:0 5px 7px;font-weight:700;font-size:17px}
+      label{clear:both;display:flex;align-items:center;gap:10px;min-height:38px;border-radius:7px;padding:4px 6px;cursor:pointer}
+      label:hover{background:#eef1ec}label:has(input[type=radio]:checked){color:#095346;background:#d7eee5;font-weight:600}
+      input{accent-color:#086655;width:17px;height:17px;flex:none;margin:0}
+      .remember{border-top:1px solid #c5d3cc;border-radius:0;margin-top:9px;padding-top:11px;font-size:14px}
+      output{display:block;color:#983217;line-height:1.35;font-size:14px}
+    </style>
+    <button type="button" title="Display size" aria-label="Display size" aria-controls="sizes" aria-expanded="false">A<span>a</span></button>
+    <fieldset id="sizes" hidden><legend>Display size</legend>
+      ${Object.entries(choices).map(([value,name])=>'<label><input type="radio" name="size" value="'+value+'">'+name+'</label>').join('')}
+      <label class="remember"><input id="keep" type="checkbox">${location.protocol==='file:'?'Remember in this browser':'Remember across games'}</label>
+      <output role="status"></output>
+    </fieldset>`;
+    const button = ui.querySelector('button'), panel = ui.querySelector('fieldset');
+    button.onclick = () => {
+      if (!panel.hidden) return closePanel(true);
+      button.setAttribute('aria-expanded','true');
+      panel.hidden = false;
+      ui.querySelector('input:checked').focus({preventScroll:true});
+    };
+    ui.addEventListener('change',e => {
+      const input = e.target;
+      if (input.id === 'keep') remembered = input.checked;
+      else { mode = input.value; local = true; }
+      if (remembered || input.id === 'keep') writePreference();
+      refresh();
+    });
+    ui.addEventListener('keydown',e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {e.preventDefault();closePanel(true);}
+    });
+    for (const event of ['keyup','click','pointerdown','pointerup']) ui.addEventListener(event,e=>e.stopPropagation());
+    document.addEventListener('pointerdown',e => {
+      if (!panel.hidden && e.target !== host) closePanel(false);
+    },true);
+    host.addEventListener('focusout',e => {
+      if (!panel.hidden && e.relatedTarget !== host && !ui.contains(e.relatedTarget)) closePanel(false);
+    });
+    document.body.appendChild(host);
+    apply();
+  }
+  if (desktop.matches) readPreference();
+  apply();
+  function resize() {
+    if (desktop.matches && (!ui || host.hidden)) {
+      if (!local) readPreference();
+      mount();
+    }
+    apply();
+  }
+  window.addEventListener('resize',resize);
+  window.addEventListener('storage',event => {
+    if (desktop.matches && (event.key === key || event.key === null) && !local) {
+      readPreference(); refresh();
+    }
+  });
+  // Games which supply the base stylesheet in JS must append it first.
+  queueMicrotask(() => {
+    document.head.appendChild(style);
+    if (desktop.matches) mount();
+  });
+}
+
 // Game-specific code
+installGameDisplay('signal_to_noise', "/* Read the brief across the top. Keep the probe log alongside the controls,\nhtml[data-desktop]    letting longer histories grow below without spacing out the keypad. */\nhtml[data-desktop]{--signal:min(var(--ui),calc(min(1.48dvh,1vw) + .34 * var(--ui)),2.44dvh)}\nhtml[data-desktop] main{max-width:min(100% - 112px,calc(var(--signal) * 62));padding:min(calc(var(--signal) * .45),.65dvh) 0;font-size:var(--signal)}\nhtml[data-desktop] main header{height:min(calc(var(--signal) * 3.3),6.65dvh)}\nhtml[data-desktop] header .row:last-child{margin-right:0}\nhtml[data-desktop] header h1{font-size:calc(var(--signal) * 1.7)}\nhtml[data-desktop] header .mark{width:calc(var(--signal) * 1.96);height:calc(var(--signal) * 2.12)}\nhtml[data-desktop] header .tool{width:calc(var(--signal) * 2.7);height:calc(var(--signal) * 2.7)}\nhtml[data-desktop] .tool .icon{width:calc(var(--signal) * 1.38);height:calc(var(--signal) * 1.38)}\nhtml[data-desktop] .level{height:auto;min-height:min(calc(var(--signal) * 3.64),7.68dvh)}\nhtml[data-desktop] .level .tag{font-size:calc(var(--signal) * 1.1);min-width:calc(var(--signal) * 2.45)}\nhtml[data-desktop] .level .subhead b{font-size:calc(var(--signal) * 1.17)}\nhtml[data-desktop] :is(.label,.level .subhead .label){font-size:calc(var(--signal) * .76)}\nhtml[data-desktop] :is(.level .go,.mini,.new,.tutorial,.minor,.tinybtn,.drawlink strong,.setup b,footer){font-size:calc(var(--signal) * .88)}\nhtml[data-desktop] #tabs .setup{font-size:var(--signal)}\nhtml[data-desktop] .layout{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);grid-template-rows:repeat(6,max-content) auto;gap:0 calc(var(--signal) * 2.1)}\nhtml[data-desktop] .layout>section:first-child{display:contents}\nhtml[data-desktop] #prior{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;margin:calc(var(--signal) * .6) 0 calc(var(--signal) * .24);align-items:center}\nhtml[data-desktop] #prior:empty{margin:0}\nhtml[data-desktop] #prior .line{grid-column:1 / -1;font-size:calc(var(--signal) * 1.02)}\nhtml[data-desktop] #prior:has(.options,> .mini,.tune) .line{grid-column:1}\nhtml[data-desktop] #prior:has(.tutorial) .line{grid-row:span 2}\nhtml[data-desktop] #prior :is(.options,.tutorial){grid-column:2;margin:0}\nhtml[data-desktop] #prior .options:first-child{grid-column:1}\nhtml[data-desktop] #prior .options:only-child{grid-column:1 / -1}\nhtml[data-desktop] #prior .options.count6:only-child{grid-template-columns:repeat(6,1fr)}\nhtml[data-desktop] #prior .options button{min-height:calc(var(--signal) * 2.52);font-size:calc(var(--signal) * 1.08)}\nhtml[data-desktop] #prior .options button small{font-size:calc(var(--signal) * .8)}\nhtml[data-desktop] #prior .case{grid-column:1 / -1;grid-row:2}\nhtml[data-desktop] #prior :is(.tune,.locked){grid-column:2;margin:0}\nhtml[data-desktop] :is(.caseRow span,.caseRow b,.tune,.tune .pals button,.locked,.queued){font-size:calc(var(--signal) * .88)}\nhtml[data-desktop] .caseRow strong{font-size:calc(var(--signal) * 1.35)}\nhtml[data-desktop] #history{grid-column:2;grid-row:2 / 8;min-width:0}\nhtml[data-desktop] #budget.ledger{height:min(calc(var(--signal) * 2.7),5.65dvh)}\nhtml[data-desktop] .balance{font-size:var(--signal)}\nhtml[data-desktop] .balance b{font-size:calc(var(--signal) * 1.22)}\nhtml[data-desktop] #board .panel{padding:min(calc(var(--signal) * .8),1.38dvh) calc(var(--signal) * .95)}\nhtml[data-desktop] .slots{gap:calc(var(--signal) * .65);margin-block:min(calc(var(--signal) * .86),1.4dvh)}\nhtml[data-desktop] .slot{height:min(calc(var(--signal) * 4),8.35dvh);max-width:calc(var(--signal) * 3.88);font-size:calc(var(--signal) * 2.27)}\nhtml[data-desktop] .scope .minor{font-size:calc(var(--signal) * .85)}\nhtml[data-desktop] .pad{margin-top:calc(var(--signal) * .68);gap:calc(var(--signal) * .4)}\nhtml[data-desktop] .pad button{height:calc(var(--signal) * 3.25);font-size:calc(var(--signal) * 1.47)}\nhtml[data-desktop] #instruments{margin:min(calc(var(--signal) * .6),1dvh) 0 min(calc(var(--signal) * .9),1.45dvh)}\nhtml[data-desktop] .linehead{height:calc(var(--signal) * 2.1)}\nhtml[data-desktop] .bank{gap:calc(var(--signal) * .5)}\nhtml[data-desktop] .device{font-size:var(--signal);padding:calc(var(--signal) * .65) calc(var(--signal) * .28)}\nhtml[data-desktop] :is(.spec,.cost,.actions small){font-size:calc(var(--signal) * .8)}\nhtml[data-desktop] .actions .button{font-size:calc(var(--signal) * 1.03);min-height:calc(var(--signal) * 3.1)}\nhtml[data-desktop] .logheader{height:calc(var(--signal) * 2.7);margin:0}\nhtml[data-desktop] .logrow{grid-template-columns:calc(var(--signal) * 1.6) 1fr 1.6fr var(--signal);font-size:calc(var(--signal) * .94);padding-block:calc(var(--signal) * .85)}\nhtml[data-desktop] :is(.logrow small,.readout){font-size:calc(var(--signal) * .86)}\nhtml[data-desktop] :is(.reading,.readout b){font-size:var(--signal)}\nhtml[data-desktop] footer{margin:calc(var(--signal) * .35) 0 0}\n\nhtml[data-desktop] #sheet{width:min(86vw,calc(var(--signal) * 34));font-size:var(--signal)}\nhtml[data-desktop] #sheettitle{font-size:calc(var(--signal) * 1.42)}\nhtml[data-desktop] #sheet .modalbody{padding:var(--signal) calc(var(--signal) * 1.3) calc(var(--signal) * 1.3)}\nhtml[data-desktop] #sheet :is(h3,.button,.item){font-size:calc(var(--signal) * 1.02)}\nhtml[data-desktop] #sheet :is(.minor,.item small,.chapter,.miniTable,.miniTable th,.fine,.item .choices button,details summary,.tag){font-size:calc(var(--signal) * .88)}\n");
 
 const style=document.createElement('style');
 style.textContent=`
@@ -894,8 +1197,15 @@ function valid(r,i){
  const xs=levels[i].xs;
  return r&&range(r.seed,0,4294967295)&&xs.includes(r.target)&&(r.final===null||xs.includes(r.final))&&typeof r.seq==='string'&&/^[1-6]{0,4}$/.test(r.seq)&&range(r.slot,0,r.seq.length)&&range(r.inst,0,2)&&Number.isSafeInteger(r.used)&&r.used>=0&&[null,0,1].includes(r.upgrade)&&range(r.shift,0,4)&&(r.queued===null||range(r.queued,0,1295))&&Array.isArray(r.log)&&r.log.every(a=>range(a.q,0,1295)&&range(a.y,0,20)&&range(a.t,0,2))
 }
-const saves=createSaveStore({
+// Opening a second link should not replace the active draw in the first tab.
+let initialRoute=true;
+const saves=createGuardedStore({
  key,
+ onChange(){
+  saveStatus();
+  const controls=sheet.querySelector('.store');
+  if(controls)controls.outerHTML=saveControls();
+ },
  decode(d){
   if(!d||!d.rounds||!range(d.budget,1,999)||![2,4].includes(d.kit)||typeof d.unlimited!=='boolean'||(d.recent!=null&&!Array.isArray(d.recent)))return false;
   user.mode=index.get(d.mode)??0;user.budget=d.budget;user.unlimited=d.unlimited;user.kit=d.kit;
@@ -916,21 +1226,25 @@ const saves=createSaveStore({
  }
 });
 saves.load();
+const staleSave=()=>saves.issue==='conflict'||saves.issue==='elsewhere';
 function saveStatus(){
- $('saving').textContent=saves.error?' · Storage issue':saves.enabled?' · Saved here':' · Session only';
+ const status=saves.pending?'Updating…':staleSave()?saves.error:saves.error?'Storage issue':saves.enabled?'Saved here':'Session only';
+ $('saving').textContent=' · '+status;
 }
 function save(){
- saves.save();
+ if(!initialRoute)saves.save();
  saveStatus();
 }
 function toggleSave(forget=false){
+ if(staleSave())return;
  if(forget||saves.enabled)saves.forget();
  else saves.enable();
  saveStatus();scorecard()
 }
 function saveControls(){
- const message=saves.error||(saves.enabled?'Rounds and scores are saved in this browser. Forgetting clears the saved copy and keeps this session open.':'Session only. Reloading clears your progress unless you enable local saving.');
- const clear=saves.error?'<button data-act="forget">Forget saved data</button>':'';
+ if(staleSave())return '<div class="store"><p class="fine" role="status">'+escapeText(saves.error)+'</p></div>';
+ const message=saves.pending?'Updating the saved copy…':saves.error||(saves.enabled?'Rounds and scores are saved in this browser. Forgetting clears the saved copy and keeps this session open.':'Session only. Reloading clears your progress unless you enable local saving.');
+ const clear=saves.error&&!saves.pending?'<button data-act="forget">Forget saved data</button>':'';
  return '<div class="store">'+clear+'<button data-act="storage" aria-pressed="'+saves.enabled+'">'+(saves.enabled?'Forget saved data':'Remember on this device')+'</button><p class="fine" role="status">'+escapeText(message)+'</p></div>';
 }
 
@@ -1950,6 +2264,7 @@ document.addEventListener('keydown',e=>{
 });
 sheet.addEventListener('click',e=>{if(e.target===sheet){let r=sheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sheet.close()}});
 route();
+initialRoute=false;
 
 }catch(err){
  const msg=document.createElement('p');msg.textContent="Unable to open the campaign. "+err.message;

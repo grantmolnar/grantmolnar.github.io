@@ -276,8 +276,6 @@ h2{font-size:clamp(19px,5vw,23px)}
 #victory .row button{flex:1;min-height:45px}
 #review{padding:11px 0 0;text-align:center;max-width:396px;margin:auto}
 #review p{color:#f4ead5;font:14px/1.35 system-ui;min-height:39px;margin-top:8px;text-wrap:balance}
-#review .row{gap:8px}
-#review .row button{flex:1;border:1px solid var(--rule);background-color:#203336;min-height:44px}
 #review #closeReview{width:100%;color:var(--gold);border:1px solid var(--rule)}
 #scrub{display:flex;gap:6px;align-items:center;justify-content:center;margin:6px auto}
 #scrub button{border:1px solid #94a59950;width:48px;font-size:23px}
@@ -298,18 +296,17 @@ h2{font-size:clamp(19px,5vw,23px)}
  #victory,#review{padding-top:7px}
 
  #victory p,#review p{font-size:13px;margin:4px auto 8px;min-height:0}
- #review .row button,#review #closeReview,#scrub button{min-height:38px}
+ #review #closeReview,#scrub button{min-height:38px}
 }
 @media(orientation:landscape) and (max-height:560px){
  .info{min-height:37px;padding:0}
 
  #review,#victory{padding-top:7px}
  #review p,#victory p{min-height:0;font-size:13px;margin:5px 0}
- #review .row button,#closeReview,#scrub button,#victory .row button,#next{min-height:36px}
+ #closeReview,#scrub button,#victory .row button,#next{min-height:36px}
 
  #msg{min-height:46px}
 }
-#review .row button[aria-pressed=true]{color:#172120;background:var(--gold);border-color:#ffdf9f}
 
 #trail{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-right:4px;min-height:25px}
 #trail i{display:block;width:7px;height:7px;border:1px solid #73857e;transform:rotate(45deg);border-radius:1px}
@@ -332,7 +329,7 @@ h2{font-size:clamp(19px,5vw,23px)}
 
 #victory button#next{white-space:normal}
 #review button{touch-action:manipulation}
-#review p{min-height:58px;display:flex;justify-content:center;align-items:center;margin:4px auto;padding:0 3px}
+#review p{min-height:38px;display:flex;justify-content:center;align-items:center;margin:4px auto;padding:0 3px}
 #scrub{margin:2px auto 7px}
 #stepReadout{font-variant-numeric:tabular-nums}
 #chooser{overscroll-behavior:contain;scroll-padding:14px}
@@ -350,7 +347,7 @@ h2{font-size:clamp(19px,5vw,23px)}
  #victory #reflection{font-size:13px;margin:4px auto 7px}
  #victory .row{margin-top:6px}
  #victory .row button,#victory button.primary{min-height:38px}
- #review #difference{font-size:13px;min-height:48px;margin-bottom:4px}
+ #review #moveCaption{font-size:13px;min-height:34px;margin-bottom:4px}
 }
 @media(min-width:781px) and (min-height:561px) and (orientation:landscape){
  #trail{gap:5px}
@@ -525,25 +522,20 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
 #counter{white-space:nowrap}
 .ferry #trail{font:500 13px/1.2 system-ui;color:#9ed2c7;white-space:nowrap}
 .ferry #chooser #list button{grid-template-columns:minmax(32px,auto) 1fr auto}
-/* The result and replay notes are deliberately separate. */
+/* Result notes and move review. */
 #victory #score{font-size:15px;margin:5px 0 9px}
 #victory #reflection{margin:7px auto 14px;line-height:1.4;text-wrap:balance}
 #victory #reflection:empty{display:none}
 #victory #reflection:empty+#next{margin-top:4px}
 .ferry #reflection{white-space:pre-line;font-variant-numeric:tabular-nums}
-#review #insight{display:block;min-height:0;padding:10px 3px 0;margin:10px auto 0;border-top:1px solid var(--rule);font:16px/1.36 Georgia,serif;color:var(--mint);text-wrap:balance}
 @media(max-width:560px),(max-height:600px){
- #review #insight{font-size:15px;padding-top:7px;margin-top:7px}
  #victory #score{font-size:14px}
 }
 @media(max-height:685px){
- #review #insight{font-size:14px}
- #review:has(#insight:not([hidden])){padding-top:3px}
  #victory #reflection{margin:5px auto 9px}
 }
 @media(max-height:635px){
- #review #difference{min-height:34px;line-height:1.25;margin:2px auto}
- #review #insight{margin-top:4px;padding-top:4px;line-height:1.22}
+ #review #moveCaption{min-height:34px;line-height:1.25;margin:2px auto}
  #scrub{margin:2px auto}
 }
 #more{margin:0 auto 13px}
@@ -640,18 +632,16 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
 <div id="score"></div>
 <p id="reflection"></p>
 <button id="next" class="primary">Continue</button>
-<div class="row"><button id="again">Play again</button><button id="replay">Compare tilt</button></div>
+<div class="row"><button id="again">Play again</button><button id="replay">Review moves</button></div>
 </section>
-<section id="review" hidden aria-label="Compare your solution">
-<div class="row"><button id="real" aria-pressed="false">As played</button><button id="fixed" aria-pressed="true">Fixed tilt</button></div>
-<p id="difference" role="status"></p>
+<section id="review" hidden aria-label="Review moves">
+<p id="moveCaption" role="status"></p>
 <div id="scrub"><button id="prevMove" aria-label="Previous move">‹</button><input type="range" id="moveRange" aria-label="Move number" min="0" step="1" value="0"><output id="stepReadout"></output><button id="nextMove" aria-label="Next move">›</button></div>
 <button id="closeReview">Back to results</button>
-<p id="insight" hidden></p>
 </section>
 <section id="endTools" hidden aria-label="Replay controls">
  <button id="repeat" title="Replay ending" aria-label="Replay ending"><svg viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 0 5M4 4v6h6"/><path d="m10 9 5 3-5 3Z"/></svg></button>
- <button id="endingCompare" title="Compare tilt" aria-label="Compare tilt"><svg viewBox="0 0 24 24"><path d="M3 4v16M21 4v16M3 12h18M3 8l18 8"/></svg></button>
+ <button id="endingReview" title="Review moves" aria-label="Review moves"><svg viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12"/><circle cx="4" cy="5" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="19" r="1"/></svg></button>
  <button id="playWatch" title="Play again" aria-label="Play again"><svg viewBox="0 0 24 24"><path d="M5 5v14M10 5l10 7-10 7Z"/></svg></button>
  <button id="endMenu" title="Chambers" aria-label="Chambers"><svg viewBox="0 0 24 24"><path d="M3 6h2m4 0h12M3 12h2m4 0h12M3 18h2m4 0h12"/></svg></button>
 </section>
@@ -694,7 +684,6 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
 <p><b>Sight</b> marks each sideways step of the clasp with a gold dot. The arcs trace three turns in each direction. The dots and arcs don’t tell you whether the way is clear.</p>
 <p><b>Pair</b> lets you turn and slide in one move. Tap Pair, then a straight arrow and a curved arrow in either order. You can also drag from a curved arrow to a straight one. Every chamber can be solved from the start without Pair. After a detour you may need Pair or Undo.</p>
 <p><b>Hint</b> suggests one move from your current position. <b>Undo</b> takes back one move. There’s no move limit.</p>
-<p><b>Compare tilt</b> replays your solution. In <b>Fixed tilt</b> the clasp follows the same path while the floor keeps its starting slope. The replay stops at the first collision. Choose <b>As played</b> to see the whole route.</p>
 </div>
 <div class="riverOnly">
 <p><b>Slide.</b> Watch a line of ripples. A step to the right tips it clockwise. A step to the left tips it back. Sliding up or down leaves the slope unchanged. The river tilts at the same rate on every crossing.</p>
@@ -703,8 +692,8 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
 <p><b>Sight</b> outlines the space the boat and pole need. Gold dots mark sideways steps of the ring. The arcs trace three turns each way. The dots and arcs don’t tell you whether the way is clear.</p>
 <p><b>Pair</b> lets you turn and slide in one move. Tap Pair, then a straight arrow and a curved arrow in either order. You can also drag from a curved arrow to a straight one. Every crossing can be solved from the start without Pair. After a detour you may need Pair or Undo.</p>
 <p><b>Hint</b> suggests one move from your current position. <b>Undo</b> takes back one move. There’s no move limit.</p>
-<p><b>Compare tilt</b> replays your crossing. In <b>Fixed tilt</b> the ring follows the same path while the river keeps its starting slope. The replay stops at the first collision. Choose <b>As played</b> to see the whole route.</p>
 </div>
+<p>After you finish, choose <b>Review moves</b> to step through your solution.</p>
 <p>Tap the mural to enlarge it or copy the Latin.</p>
 <p>Progress lasts until you close or reload the page. To keep both journeys, open <b class="descentOnly">Chambers</b><b class="riverOnly">Crossings</b> and choose <b>Remember progress</b>. This browser saves your moves and best scores on this device. You can erase the save from the same menu.</p>
 <p id="keys">Arrows or WASD to move. Q and E to turn. F to pair. Z to undo. Space for Sight. H for a hint.</p>
@@ -765,7 +754,6 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
   "inscription": "Redi dum licet.",
   "description": "Red cattle run to the left. A man runs to the right, where the bronze breaks off.",
   "result": {
-    "comparison": "With the tilt fixed, only the lower gap leads out. As the floor tilts, only the upper one does.",
     "clue": "Try the upper gap. As her head comes down on the far side, watch the tip of her tail."
   },
   "room": {
@@ -814,7 +802,6 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
   "inscription": "Eurytioni bubulco\nqui cani succurrit\ncanis mater posuit.",
   "description": "The bronze shows a hand and two muzzles.",
   "result": {
-    "comparison": "With the tilt fixed, the clasp can stop at the sun. Here it has to go past and come back.",
     "clue": "There’s room beyond the sun. What could you do with it?"
   },
   "reveal": true,
@@ -971,7 +958,7 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
   "inscription": "Ditis permissu\ncustos ab Hercule\nad superos eductus.\nAb eodem reductus.",
   "description": "A heavy chain spans the chasm below a citadel.",
   "result": {
-    "comparison": "Every route takes the clasp at least six steps below the sun.",
+    "note": "Every route takes the clasp at least six steps below the sun.",
     "clue": "Watch the tail at the lip of the shaft. How far down must the clasp go before the tail clears it?"
   },
   "reveal": true,
@@ -996,7 +983,6 @@ body:not(.ferry) .riverOnly,body.ferry .descentOnly{display:none!important}
   "inscription": "Cave canem.",
   "description": "A three-headed hound stands between two fires.",
   "result": {
-    "comparison": "With the tilt fixed, she can go through headfirst in nine moves, or five with Pair.",
     "clue": "There’s room to turn around on this side of the gate. Which end should go through first?"
   },
   "room": {
